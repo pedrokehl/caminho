@@ -40,10 +40,10 @@ function classifyDelta(pct, showBadge) {
   if (!showBadge) {
     return ''
   }
-  if (pct >= 10) {
+  if (pct >= 5) {
     return '🟢 '
   }
-  return pct <= -10 ? '🔴 ' : ''
+  return pct <= -5 ? '🔴 ' : ''
 }
 
 function formatDelta(baseVal, headVal, showBadge) {
@@ -99,7 +99,7 @@ if (base.peakHeap.length > 0 && head.peakHeap.length > 0) {
 lines.push(
   '',
   `_Median across ${head.rounds} interleaved rounds on the same runner`
-    + ' (median ops/s per round, 300ms warmup; badges at ±10%)._',
+    + ' (median ops/s per round, 300ms warmup; badges at ±5%)._',
 )
 
 stdout.write(`${lines.join('\n')}\n`)
