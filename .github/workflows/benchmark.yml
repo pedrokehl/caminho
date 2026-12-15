@@ -32,14 +32,16 @@ jobs:
         env:
           NODE_OPTIONS: --expose-gc
         run: |
-          BASE_ENTRY="$(cd ../base && pwd)/src/index.ts"
           for round in 1 2 3; do
             echo "=== Round $round: base ==="
-            CAMINHO_ENTRY="$BASE_ENTRY" BENCHMARK_TIME_MS=800 BENCHMARK_OUTPUT="$PWD/base-$round.json" npm run benchmark:micro
+            BENCHMARK_TIME_MS=800 BENCHMARK_OUTPUT="$PWD/base-$round.json" npm --prefix ../base run benchmark:micro
             echo "=== Round $round: PR ==="
             BENCHMARK_TIME_MS=800 BENCHMARK_OUTPUT="$PWD/pr-$round.json" npm run benchmark:micro
           done
       - name: Compare results
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           node ./benchmark/compare.mjs base-1.json,base-2.json,base-3.json pr-1.json,pr-2.json,pr-3.json > benchmark-summary.md
           cat benchmark-summary.md >> "$GITHUB_STEP_SUMMARY"

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { argv, stdout } from 'node:process'
+import { argv, env, stdout } from 'node:process'
 
 function loadOne(filePath) {
   const parsed = JSON.parse(readFileSync(filePath, 'utf8'))
@@ -55,22 +55,30 @@ function formatDelta(baseVal, headVal, showBadge) {
   return `${classifyDelta(pct, showBadge)}${sign}${pct.toFixed(1)}%`
 }
 
-function buildRows(baseEntries, headEntries, biggerIsBetter) {
+function buildRows(baseEntries, headEntries, showBadge) {
   const baseByName = new Map(baseEntries.map((entry) => [entry.name, entry.value]))
   return headEntries.map((entry) => {
     const baseVal = baseByName.get(entry.name)
     const baseText = baseVal === undefined ? '—' : `\`${baseVal}\``
-    const delta = formatDelta(baseVal, entry.value, biggerIsBetter)
+    const delta = formatDelta(baseVal, entry.value, showBadge)
     return `| \`${entry.name}\` | ${baseText} | \`${entry.value}\` | ${delta} |`
   })
 }
 
+function formatCommits(baseSha, headSha) {
+  if (!baseSha || !headSha) {
+    return ''
+  }
+  return ` (\`${baseSha.slice(0, 7)}\` → \`${headSha.slice(0, 7)}\`)`
+}
+
 const base = loadGroup(argv[2])
 const head = loadGroup(argv[3])
+const commits = formatCommits(env.BASE_SHA, env.HEAD_SHA)
 
 const lines = [
   '<!-- caminho-benchmark-comment -->',
-  '### 📈 Benchmark (same-runner: `base` vs PR)',
+  `### 📈 Benchmark${commits}`,
   '',
   '| Benchmark | Base (ops/s) | PR (ops/s) | Change |',
   '|---|---:|---:|---:|',
