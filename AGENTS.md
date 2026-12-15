@@ -80,8 +80,16 @@ find code that breaks one.
   tests for helper branches and integration tests for flow behavior.
 - Timing-sensitive assertions are banned; assert ordering properties and counts, not exact
   interleavings of step logs. Real-clock sleeps in tests should stay in the low milliseconds.
-- To release:
-  1. Bump the version in **both** `package.json` and `jsr.json`.
-  2. Update `CHANGELOG.md`, moving entries from Unreleased to the new version.
-  3. Publishing to npm and jsr happens via the `publish-npm.yml` and `publish-jsr.yml` workflows
-     (npm uses trusted publishing; jsr publishes `src/` directly, so `src` must compile standalone).
+- Releasing is automated via `release-please` (`.github/workflows/release-please.yml`, configured in
+  `.github/release-please-config.json` and `.github/.release-please-manifest.json`):
+  1. Commit messages (and squash-merged PR titles) must follow **Conventional Commits**, which
+     directly control versioning and `CHANGELOG.md`:
+     - `fix:` → patch release (*Bug Fixes*)
+     - `perf:` → patch release (*Performance Improvements*)
+     - `feat:` → minor release (*Features*)
+     - `feat!:` / `fix!:` or `BREAKING CHANGE:` footer → major release
+     - `docs:`, `chore:`, `refactor:`, `test:`, `ci:` → no release (hidden from changelog)
+  2. Merging release-triggering commits to `master` automatically opens/updates a Release PR that
+     bumps **both** `package.json` and `jsr.json` and updates `CHANGELOG.md`.
+  3. Merging the Release PR creates the GitHub Release and tag, then publishes to npm (OIDC trusted
+     publishing) and JSR (`src/` is published directly, so `src` must compile standalone).
