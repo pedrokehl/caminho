@@ -23,13 +23,15 @@ small fluent API. Published as `caminho` on npm and `@pedrokehl/caminho` on jsr.
 - `src/operators/` - one file per operator, plus `helpers/`
 - `src/utils/` - ValueBag helpers, `PendingDataControl` (backpressure accounting), loggers
 - `test/unit`, `test/integration` - jest suites (ts-jest)
-- `benchmark/` - end-to-end benchmark scripts
+- `benchmark/` - tinybench micro-benchmarks and end-to-end scripts
 
 ## Development workflow
 
 - `npm test` runs jest with coverage; **coverage thresholds are 100%** on every metric and must stay there.
 - `npm run lint` uses eslint with `complexity: max 4` per function; keep functions small.
 - `npm run build` compiles CJS, ESM, and type declarations into `dist/`.
+- `npm run benchmark:micro` runs the tinybench micro-benchmark suite; CI compares PRs against the
+  cached `master` baseline.
 - Bug fixes follow TDD: add a failing regression test first, then fix. Commit messages follow
   Conventional Commits (`fix:`, `feat:`, `perf:`, `chore:`, `test:`, `docs:`).
 
