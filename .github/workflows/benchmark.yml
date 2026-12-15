@@ -1,9 +1,6 @@
 name: Benchmark
 
-on:
-  pull_request:
-  push:
-    branches: [master]
+on: [pull_request]
 
 jobs:
   benchmark:
@@ -11,40 +8,45 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: '24.x'
           cache: 'npm'
-      - run: npm install
-      - name: Run benchmarks
-        run: BENCHMARK_OUTPUT=benchmark-results.json npm run benchmark:micro
-      - name: Restore benchmark baseline
-        uses: actions/cache/restore@v6
-        with:
-          path: ./benchmark-cache
-          key: benchmark-baseline-${{ github.event.pull_request.base.sha || github.sha }}
-          restore-keys: benchmark-baseline-
-      - name: Ensure benchmark cache directory exists
-        run: mkdir -p ./benchmark-cache
-      - name: Compare against baseline
-        uses: benchmark-action/github-action-benchmark@v1
-        with:
-          tool: customBiggerIsBetter
-          output-file-path: benchmark-results.json
-          external-data-json-path: ./benchmark-cache/benchmark-data.json
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          alert-threshold: 150%
-          # fork PRs get a read-only token, commenting would fail the job
-          comment-always: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork != true }}
-          fail-on-alert: false
-          summary-always: true
-      - name: Save benchmark baseline
-        if: github.event_name == 'push'
-        uses: actions/cache/save@v6
-        with:
-          path: ./benchmark-cache
-          key: benchmark-baseline-${{ github.sha }}
+      - run: npm ci
+      - name: Prepare base worktree
+        run: |
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          git worktree add ../base "$BASE_SHA"
+          if git diff --quiet "$BASE_SHA" -- package-lock.json; then
+            ln -s "$PWD/node_modules" ../base/node_modules
+          else
+            npm --prefix ../base ci
+          fi
+      - name: Run base benchmarks
+        run: BENCHMARK_OUTPUT="$PWD/base-results.json" npm --prefix ../base run benchmark:micro
+      - name: Run PR benchmarks
+        run: BENCHMARK_OUTPUT="$PWD/pr-results.json" npm run benchmark:micro
+      - name: Compare results
+        run: |
+          node ./benchmark/compare.mjs base-results.json pr-results.json > benchmark-summary.md
+          cat benchmark-summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Comment on PR
+        if: github.event.pull_request.head.repo.fork != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          COMMENT_ID=$(gh api "repos/$REPO/issues/$PR_NUMBER/comments" \
+            --jq '.[] | select(.body | contains("<!-- caminho-benchmark-comment -->")) | .id' | head -n 1)
+          if [ -n "$COMMENT_ID" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$COMMENT_ID" -F body=@benchmark-summary.md > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR_NUMBER/comments" -F body=@benchmark-summary.md > /dev/null
+          fi

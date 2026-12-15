@@ -30,8 +30,8 @@ small fluent API. Published as `caminho` on npm and `@pedrokehl/caminho` on jsr.
 - `npm test` runs jest with coverage; **coverage thresholds are 100%** on every metric and must stay there.
 - `npm run lint` uses eslint with `complexity: max 4` per function; keep functions small.
 - `npm run build` compiles CJS, ESM, and type declarations into `dist/`.
-- `npm run benchmark:micro` runs the tinybench micro-benchmark suite; CI compares PRs against the
-  cached `master` baseline.
+- `npm run benchmark:micro` runs the tinybench micro-benchmark suite; CI runs `base` and PR
+  back-to-back on the same runner and posts a comparison table on the PR.
 - Bug fixes follow TDD: add a failing regression test first, then fix. Commit messages follow
   Conventional Commits (`fix:`, `feat:`, `perf:`, `chore:`, `test:`, `docs:`).
 
