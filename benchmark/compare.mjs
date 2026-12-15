@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { argv, stdout } from 'node:process'
 
-function loadResults(filePath) {
+function loadOne(filePath) {
   const parsed = JSON.parse(readFileSync(filePath, 'utf8'))
   if (Array.isArray(parsed)) {
     return { throughput: parsed, peakHeap: [] }
@@ -9,25 +9,50 @@ function loadResults(filePath) {
   return { throughput: parsed.throughput ?? [], peakHeap: parsed.peakHeap ?? [] }
 }
 
-function classifyDelta(pct, biggerIsBetter) {
-  const signed = biggerIsBetter ? pct : -pct
-  if (signed >= 5) {
-    return '🟢'
-  }
-  if (signed <= -10) {
-    return '🔴'
-  }
-  return ''
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 1 ? sorted[mid] : Number(((sorted[mid - 1] + sorted[mid]) / 2).toFixed(2))
 }
 
-function formatDelta(baseVal, headVal, biggerIsBetter) {
+function aggregateRuns(runs, key) {
+  const byName = new Map()
+  for (const run of runs) {
+    for (const entry of run[key]) {
+      const list = byName.get(entry.name) ?? []
+      list.push(entry.value)
+      byName.set(entry.name, list)
+    }
+  }
+  return [...byName.entries()].map(([name, values]) => ({ name, value: median(values) }))
+}
+
+function loadGroup(csvPaths) {
+  const runs = csvPaths.split(',').filter(Boolean).map(loadOne)
+  return {
+    rounds: runs.length,
+    throughput: aggregateRuns(runs, 'throughput'),
+    peakHeap: aggregateRuns(runs, 'peakHeap'),
+  }
+}
+
+function classifyDelta(pct, showBadge) {
+  if (!showBadge) {
+    return ''
+  }
+  if (pct >= 10) {
+    return '🟢 '
+  }
+  return pct <= -10 ? '🔴 ' : ''
+}
+
+function formatDelta(baseVal, headVal, showBadge) {
   if (!baseVal) {
     return 'n/a'
   }
   const pct = ((headVal - baseVal) / baseVal) * 100
   const sign = pct > 0 ? '+' : ''
-  const badge = classifyDelta(pct, biggerIsBetter)
-  return `${badge ? `${badge} ` : ''}${sign}${pct.toFixed(1)}%`
+  return `${classifyDelta(pct, showBadge)}${sign}${pct.toFixed(1)}%`
 }
 
 function buildRows(baseEntries, headEntries, biggerIsBetter) {
@@ -40,8 +65,8 @@ function buildRows(baseEntries, headEntries, biggerIsBetter) {
   })
 }
 
-const base = loadResults(argv[2])
-const head = loadResults(argv[3])
+const base = loadGroup(argv[2])
+const head = loadGroup(argv[3])
 
 const lines = [
   '<!-- caminho-benchmark-comment -->',
@@ -63,6 +88,10 @@ if (base.peakHeap.length > 0 && head.peakHeap.length > 0) {
   )
 }
 
-lines.push('', '_Measured back-to-back on the same runner (median ops/s, 300ms warmup, 1.5s per task)._')
+lines.push(
+  '',
+  `_Median across ${head.rounds} interleaved rounds on the same runner`
+    + ' (median ops/s per round, 300ms warmup; badges at ±10%)._',
+)
 
 stdout.write(`${lines.join('\n')}\n`)

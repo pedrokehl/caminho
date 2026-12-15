@@ -28,13 +28,20 @@ jobs:
           else
             npm --prefix ../base ci
           fi
-      - name: Run base benchmarks
-        run: BENCHMARK_OUTPUT="$PWD/base-results.json" npm --prefix ../base run benchmark:micro
-      - name: Run PR benchmarks
-        run: BENCHMARK_OUTPUT="$PWD/pr-results.json" npm run benchmark:micro
+      - name: Run interleaved benchmarks (3 rounds: base vs PR)
+        env:
+          NODE_OPTIONS: --expose-gc
+        run: |
+          BASE_ENTRY="$(cd ../base && pwd)/src/index.ts"
+          for round in 1 2 3; do
+            echo "=== Round $round: base ==="
+            CAMINHO_ENTRY="$BASE_ENTRY" BENCHMARK_TIME_MS=800 BENCHMARK_OUTPUT="$PWD/base-$round.json" npm run benchmark:micro
+            echo "=== Round $round: PR ==="
+            BENCHMARK_TIME_MS=800 BENCHMARK_OUTPUT="$PWD/pr-$round.json" npm run benchmark:micro
+          done
       - name: Compare results
         run: |
-          node ./benchmark/compare.mjs base-results.json pr-results.json > benchmark-summary.md
+          node ./benchmark/compare.mjs base-1.json,base-2.json,base-3.json pr-1.json,pr-2.json,pr-3.json > benchmark-summary.md
           cat benchmark-summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: Comment on PR
         if: github.event.pull_request.head.repo.fork != true
