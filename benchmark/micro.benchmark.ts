@@ -88,6 +88,7 @@ function slowConsumerFlowWithBackpressure(sample: SampleFn) {
 // These flows are one long microtask chain, so timer-based sampling would starve;
 // memory is sampled from inside the pipeline instead.
 async function measurePeakHeap(flow: (sample: SampleFn) => Promise<ValueBag>): Promise<number> {
+  global.gc?.()
   const baseline = process.memoryUsage().heapUsed
   let peak = 0
   let counter = 0
@@ -103,8 +104,24 @@ async function measurePeakHeap(flow: (sample: SampleFn) => Promise<ValueBag>): P
 
 type BenchmarkEntry = { name: string, unit: string, value: number }
 
+async function collectPeakHeap(): Promise<BenchmarkEntry[]> {
+  const entries: BenchmarkEntry[] = []
+  console.log('\n---- Peak heap usage (approximate, informational only) ----')
+  for (const [name, flow] of [
+    ['200k items, async step at concurrency 500, no backpressure', slowConsumerFlow],
+    ['200k items, async step at concurrency 500, maxItemsFlowing 1k', slowConsumerFlowWithBackpressure],
+  ] as const) {
+    const peakBytes = await measurePeakHeap(flow)
+    const peakMb = Number((peakBytes / 1024 / 1024).toFixed(2))
+    console.log(`${name}: ~${peakMb} MB over baseline`)
+    entries.push({ name, unit: 'MB', value: peakMb })
+  }
+  return entries
+}
+
 async function main() {
-  const bench = new Bench({ time: 1_000 })
+  const taskTimeMs = Number(process.env.BENCHMARK_TIME_MS ?? 1_000)
+  const bench = new Bench({ time: taskTimeMs, warmupTime: 300 })
 
   bench.add('pipe: 10k items, 3 sync steps', pipeFlow)
   bench.add('pipe with onStep loggers: 10k items, 3 sync steps', pipeFlowWithLoggers)
@@ -117,29 +134,21 @@ async function main() {
   await bench.run()
   console.table(bench.table())
 
-  const results: BenchmarkEntry[] = bench.tasks.map((task) => {
-    const throughput = task.result?.state === 'completed' ? task.result.throughput.mean : 0
+  // Use median (p50) throughput to reduce noise from GC pauses and OS jitter.
+  const throughput: BenchmarkEntry[] = bench.tasks.map((task) => {
+    const median = task.result?.state === 'completed' ? task.result.throughput.p50 : 0
     return {
       name: task.name,
       unit: 'ops/sec',
-      value: Number(throughput.toFixed(3)),
+      value: Number(median.toFixed(2)),
     }
   })
 
-  console.log('\n---- Peak heap usage (approximate, informational only) ----')
-  for (const [name, flow] of [
-    ['200k items, async step at concurrency 500, no backpressure', slowConsumerFlow],
-    ['200k items, async step at concurrency 500, maxItemsFlowing 1k', slowConsumerFlowWithBackpressure],
-  ] as const) {
-    const peakBytes = await measurePeakHeap(flow)
-    const peakMb = Number((peakBytes / 1024 / 1024).toFixed(2))
-    console.log(`${name}: ~${peakMb} MB over baseline`)
-  }
+  const peakHeap = await collectPeakHeap()
 
-  // only ops/sec entries: github-action-benchmark needs a single direction (biggerIsBetter)
   const outputPath = process.env.BENCHMARK_OUTPUT
   if (outputPath) {
-    writeFileSync(outputPath, JSON.stringify(results, null, 2))
+    writeFileSync(outputPath, JSON.stringify({ throughput, peakHeap }, null, 2))
     console.log(`\nResults written to ${outputPath}`)
   }
 }
