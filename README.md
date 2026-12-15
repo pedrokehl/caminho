@@ -260,7 +260,7 @@ await fromGenerator(
 #### Error handling
 An error thrown (or rejected) by the generator or by any step rejects the `run()` promise with that error, and the flow is torn down:
 
-- No further values are pulled from the generator.
+- No further values are pulled from the generator, and the generator is **closed**: its `finally` blocks run, so resources like connections or cursors can be released even if the failure happened elsewhere in the flow.
 - The failing step's `onStepFinished` callback receives the `error`, which makes it a good place for logging.
 - In a `batch` step, a thrown error fails the run as a whole, there is no per-item isolation within a batch.
 - Errors don't leak across concurrent runs: other `run()` calls on the same instance keep going, and the failed run releases its share of the `maxItemsFlowing` budget, so `getNumberOfItemsFlowing()` is accurate after any run settles, successfully or not.

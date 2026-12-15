@@ -1,5 +1,5 @@
 import { fromArray, fromFn, fromGenerator } from '../../src'
-import { sleep } from '../../src/utils/sleep'
+import { sleep } from '../mocks/sleep'
 import { getMockedJobGenerator } from '../mocks/generator.mock'
 import { getOnStepFinishedParamsFixture } from '../mocks/stepResult.mock'
 

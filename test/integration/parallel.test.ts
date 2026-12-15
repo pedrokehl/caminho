@@ -1,5 +1,5 @@
 import { fromGenerator, type ValueBag } from '../../src'
-import { sleep } from '../../src/utils/sleep'
+import { sleep } from '../mocks/sleep'
 
 import { getMockedGenerator, getMockedJobGenerator } from '../mocks/generator.mock'
 import { getOnStepFinishedParamsFixture } from '../mocks/stepResult.mock'

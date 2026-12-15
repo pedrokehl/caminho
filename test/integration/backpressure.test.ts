@@ -1,5 +1,5 @@
 import { fromGenerator } from '../../src'
-import { sleep } from '../../src/utils/sleep'
+import { sleep } from '../mocks/sleep'
 import { getMockedJobGenerator } from '../mocks/generator.mock'
 import { type Job } from '../mocks/job.mock'
 
@@ -82,6 +82,45 @@ describe('Backpressure', () => {
 
     await caminho.run()
 
+    expect(caminho.getNumberOfItemsFlowing()).toBe(0)
+  })
+
+  test('Should not pull items from the generator ahead of maxItemsFlowing capacity', async () => {
+    let produced = 0
+    async function* generator() {
+      for (let i = 1; i <= 5; i += 1) {
+        produced += 1
+        yield i
+      }
+    }
+
+    const resolvers: Array<() => void> = []
+    let notifyReachedTwo!: () => void
+    const reachedTwo = new Promise<void>((resolve) => { notifyReachedTwo = resolve })
+
+    const caminho = fromGenerator({ fn: generator, provides: 'item' }, { maxItemsFlowing: 2 })
+      .pipe({
+        fn: () => new Promise<void>((resolve) => {
+          resolvers.push(resolve)
+          if (resolvers.length === 2) {
+            notifyReachedTwo()
+          }
+        }),
+      })
+
+    const runPromise = caminho.run()
+    await reachedTwo
+    await new Promise((resolve) => { setImmediate(resolve) })
+
+    expect(produced).toBe(2)
+
+    while (produced < 5 || resolvers.length > 0) {
+      resolvers.shift()?.()
+      await new Promise((resolve) => { setImmediate(resolve) })
+    }
+
+    await runPromise
+    expect(produced).toBe(5)
     expect(caminho.getNumberOfItemsFlowing()).toBe(0)
   })
 })
