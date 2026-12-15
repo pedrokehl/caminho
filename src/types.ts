@@ -53,6 +53,14 @@ export type BatchParamsNoProvides<Bag> = StepCommonParams & {
   fn: (valueBags: Bag[]) => unknown
 }
 
+export type DynamicPipeParams<Bag> =
+  | (StepCommonParams & { provides?: string, batch?: undefined, fn: (valueBag: Bag) => unknown })
+  | (StepCommonParams & {
+    provides?: string
+    batch: BatchConfig
+    fn: (valueBags: Bag[]) => readonly ValueBag[] | Promise<readonly ValueBag[]> | void | Promise<void>
+  })
+
 export type ParallelStep<Bag> =
   | (StepCommonParams & {
     provides: string
@@ -64,39 +72,40 @@ export type ParallelStep<Bag> =
 
 type IsAny<T> = 0 extends 1 & T ? true : false
 type IsUnknown<T> = IsAny<T> extends true ? false : unknown extends T ? true : false
-type Flatten<T> = { [K in keyof T]: T[K] }
+type Flatten<T> = { [K in keyof T]: T[K] } & {}
 
 /**
  * Starting bag of a flow: keeps untyped (`ValueBag`) when `I` is `any`, starts closed from
- * `provides` when `I` is `unknown` (0-arg entry point), and spreads `I` otherwise (`provides`
- * overwrites any conflicting key).
+ * `provides` when `I` is `unknown` (0-arg entry point), and distributes over `I` otherwise
+ * (`provides` overwrites any conflicting key).
  */
 export type SeededBag<I, P extends string, V> =
   IsAny<I> extends true ? ValueBag
   : IsUnknown<I> extends true ? Record<P, V>
-  : undefined extends I ? Flatten<Omit<Partial<NonNullable<I>>, P> & Record<P, V>>
-  : Flatten<Omit<I, P> & Record<P, V>>
+  : I extends unknown ? Flatten<Omit<I, P> & Record<P, V>>
+  : never
 
 /** Providing an existing key replaces its type, matching the runtime overwrite (object spread). */
 export type Provided<Bag, P extends string, V> =
   IsAny<Bag> extends true ? ValueBag : Flatten<Omit<Bag, P> & Record<P, V>>
 
-type UnionToIntersection<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never
-
 type StepProvidedValue<S> = S extends { batch: BatchConfig, fn: (...args: never[]) => infer R }
   ? (Awaited<R> extends readonly (infer E)[] ? E : unknown)
   : S extends { fn: (...args: never[]) => infer R } ? Awaited<R> : never
 
-type StepProvides<S> = S extends { provides: infer P extends string }
-  ? { [K in P]: StepProvidedValue<S> }
-  : never
+// Fold branches left-to-right so duplicate `provides` keys follow runtime last-branch-wins semantics
+type MergeParallelSteps<Bag, Steps extends readonly unknown[]> =
+  Steps extends readonly [infer Head, ...infer Tail]
+    ? MergeParallelSteps<
+      Head extends { provides: infer P extends string }
+        ? Omit<Bag, P> & Record<P, StepProvidedValue<Head>>
+        : Bag,
+      Tail
+    >
+    : Bag
 
-export type ParallelProvides<Steps extends readonly unknown[]> =
-  [StepProvides<Steps[number]>] extends [never] ? unknown : UnionToIntersection<StepProvides<Steps[number]>>
-
-export type ParallelResult<Bag, Steps extends readonly unknown[]> = IsAny<Bag> extends true
-  ? ValueBag
-  : Flatten<Omit<Bag, keyof ParallelProvides<Steps>> & ParallelProvides<Steps>>
+export type ParallelResult<Bag, Steps extends readonly unknown[]> =
+  IsAny<Bag> extends true ? ValueBag : Flatten<MergeParallelSteps<Bag, Steps>>
 
 export type ReduceKeepKey<Bag> = IsAny<Bag> extends true ? string : Extract<keyof Bag, string>
 
@@ -115,13 +124,13 @@ export type TypedReduceParams<Bag, P extends string, A, K extends ReduceKeepKey<
 }
 
 export type ReducedBag<Bag, P extends string, A, K extends string> =
-  Flatten<Omit<{ [Key in K]: Key extends keyof Bag ? Bag[Key] : ValueBag }, P> & Record<P, A>>
+  IsAny<Bag> extends true ? ValueBag
+  : Flatten<Omit<Pick<Bag, Extract<K, keyof Bag>>, P> & Record<P, A>>
 
 export type RunArgs<InitialBag> =
   IsAny<InitialBag> extends true ? [initialBag?: ValueBag]
   : IsUnknown<InitialBag> extends true ? [initialBag?: ValueBag]
   : Record<never, never> extends InitialBag ? [initialBag?: InitialBag]
-  : undefined extends InitialBag ? [initialBag?: InitialBag]
   : [initialBag: InitialBag]
 
 export interface Caminho<Bag = ValueBag, InitialBag = ValueBag> {
@@ -132,6 +141,7 @@ export interface Caminho<Bag = ValueBag, InitialBag = ValueBag> {
     pipeParams: PipeParamsProvides<Bag, P, V>,
   ): Caminho<Provided<Bag, P, Awaited<V>>, InitialBag>
   pipe(pipeParams: PipeParamsNoProvides<Bag>): Caminho<Bag, InitialBag>
+  pipe(pipeParams: DynamicPipeParams<Bag>): Caminho<ValueBag, InitialBag>
   /**
   * Runs each step concurrently for the same item, useful only for asynchronous operations
   * given NodeJS's single-threaded nature. Values are emitted in completion order.

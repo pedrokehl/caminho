@@ -226,9 +226,9 @@ const flow = fromGenerator({ fn: generateCars, provides: 'carId' })
 await flow.run({ manufacturer: 'subaru' })        // required & type-checked
 ```
 
-Annotating the parameter as optional (`initialBag?: { ... }`) keeps `run()` optional while still checking any passed argument; annotating it as `ValueBag` keeps the whole flow untyped.
+Annotating optional properties (`initialBag: { manufacturer?: string }`) keeps `run()` optional while still checking any passed argument (at runtime `run()` always passes `{ ...initialBag }`, i.e. `{}` when omitted); annotating the parameter as `ValueBag` keeps the whole flow untyped.
 
-Note: steps receive a copy of the ValueBag, mutating it inside a step does not affect other steps, use `provides` to add values to the bag.
+Note: steps receive a copy of the ValueBag, mutating it inside a step does not affect other steps, use `provides` to add values to the bag. When using a batched step inside `parallel([...])`, either annotate the callback parameter (`(bags: ...) => ...`) or pass a `const batch = { ... }` variable so TypeScript narrows the batched branch.
 
 #### Nested Caminhos
 You can combine multiple instances of Caminho in the same execution for nested generators.  

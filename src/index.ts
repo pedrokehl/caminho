@@ -1,6 +1,8 @@
 export type {
+  BatchConfig,
   Caminho,
   CaminhoOptions,
+  ParallelStep,
   PipeGenericParams,
   OnStepStartedParams,
   OnStepFinishedParams,

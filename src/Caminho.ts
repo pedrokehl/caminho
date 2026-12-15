@@ -10,6 +10,7 @@ import type {
   PipeParamsNoProvides,
   BatchParamsProvides,
   BatchParamsNoProvides,
+  DynamicPipeParams,
   ParallelStep,
   ParallelResult,
   Provided,
@@ -71,6 +72,7 @@ export class Caminho<Bag = ValueBag, InitialBag = ValueBag> implements CaminhoIn
   ): CaminhoInterface<Provided<Bag, P, Awaited<V>>, InitialBag>
 
   public pipe(params: PipeParamsNoProvides<Bag>): CaminhoInterface<Bag, InitialBag>
+  public pipe(params: DynamicPipeParams<Bag>): CaminhoInterface<ValueBag, InitialBag>
   public pipe(params: PipeGenericParams): CaminhoInterface<ValueBag, InitialBag> {
     const operatorApplier = this.getApplierForPipeOrBatch(params)
     this.addOperatorApplier(() => operatorApplier)

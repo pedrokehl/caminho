@@ -3,8 +3,10 @@ import {
   fromGenerator,
   fromValue,
   fromFn,
+  type BatchConfig,
   type Caminho,
   type CaminhoOptions,
+  type ParallelStep,
   type ValueBag,
   type PipeParams,
   type BatchParams,
@@ -22,8 +24,10 @@ import {
 type IsExactly<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
 
 export type ExportedTypes = [
+  BatchConfig,
   Caminho,
   CaminhoOptions,
+  ParallelStep<{ n: number }>,
   ValueBag,
   PipeParams,
   BatchParams,
@@ -47,8 +51,8 @@ export async function consumeTypedFlow(options?: CaminhoOptions): Promise<number
     .pipe({ fn: (bag) => bag.n * 2, provides: 'double' })
     .filter({ fn: (bag) => bag.double > 2 })
     .parallel([
-      { fn: (bag: { n: number }) => `n-${bag.n}`, provides: 'label' },
-      { fn: async (bag: { n: number }) => bag.n % 2 === 0, provides: 'even' },
+      { fn: (bag) => `n-${bag.n}`, provides: 'label' },
+      { fn: async (bag) => bag.n % 2 === 0, provides: 'even' },
     ])
     .pipe({
       fn: (bags) => bags.map((bag) => bag.double + 1),
@@ -57,7 +61,7 @@ export async function consumeTypedFlow(options?: CaminhoOptions): Promise<number
     })
 
   const result = await base
-    .reduce({ fn: (acc: number, bag) => acc + bag.inc, seed: 0, provides: 'sum', keep: ['label'] })
+    .reduce({ fn: (acc, bag) => acc + bag.inc, seed: 0, provides: 'sum', keep: ['label'] })
     .run()
 
   const resultTypeIsExact: IsExactly<typeof result, { label: string, sum: number }> = true
@@ -66,7 +70,7 @@ export async function consumeTypedFlow(options?: CaminhoOptions): Promise<number
   // Compile-only negative checks against published declarations
   void (() => {
     base.reduce({
-      fn: (acc: number, bag) => acc + bag.inc,
+      fn: (acc, bag) => acc + bag.inc,
       seed: 0,
       provides: 'sum',
       // @ts-expect-error invalid keep key on closed bag
@@ -85,6 +89,11 @@ export async function consumeInitialBagFlow(): Promise<{ manufacturer: string, c
   const genFlow = fromGenerator({ fn: generateCars, provides: 'car' })
   const fnFlow = fromFn({ fn: async (bag: { manufacturer: string }) => `${bag.manufacturer}-fn`, provides: 'car' })
   await fromValue({ item: 1, provides: 'v' }).run()
+
+  const pipeStep: PipeParams = { fn: (bag) => bag.v, provides: 'copy' }
+  const dynamicStep: PipeGenericParams = pipeStep
+  const untypedFlow: Caminho = fromValue({ item: 1, provides: 'v' })
+  await untypedFlow.pipe(dynamicStep).run()
 
   void (() => {
     // @ts-expect-error initialBag is required by fromGenerator
