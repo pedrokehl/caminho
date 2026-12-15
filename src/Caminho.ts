@@ -31,7 +31,6 @@ export class Caminho implements CaminhoInterface {
 
   constructor(generatorParams: FromGeneratorParams, private options?: CaminhoOptions) {
     this.addOperatorApplier = this.addOperatorApplier.bind(this)
-    this.getApplierForPipeOrBatch = this.getApplierForPipeOrBatch.bind(this)
     this.run = this.run.bind(this)
 
     if (options?.maxItemsFlowing) {
@@ -52,7 +51,7 @@ export class Caminho implements CaminhoInterface {
   }
 
   public parallel(params: PipeGenericParams[]): this {
-    const operatorAppliers: OperatorApplier[] = params.map(this.getApplierForPipeOrBatch)
+    const operatorAppliers: OperatorApplier[] = params.map((param) => this.getApplierForPipeOrBatch(param))
     const operatorApplier = parallel(params, operatorAppliers)
     this.addOperatorApplier(() => operatorApplier)
     return this
