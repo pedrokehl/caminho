@@ -1,0 +1,276 @@
+import { expectTypeOf } from 'expect-type'
+import { fromArray, fromFn, fromGenerator, fromValue, type ValueBag } from '../../src'
+import type { BatchConfig, ParallelStep } from '../../src/types'
+
+describe('ValueBag typing', () => {
+  test('from* entry points type the bag from provides', async () => {
+    expectTypeOf(fromArray({ items: [1, 2], provides: 'n' }).run()).resolves.toEqualTypeOf<{ n: number }>()
+    expectTypeOf(fromValue({ item: 'hi', provides: 's' }).run()).resolves.toEqualTypeOf<{ s: string }>()
+
+    async function* generate() {
+      yield true
+    }
+    expectTypeOf(fromGenerator({ fn: generate, provides: 'flag' }).run())
+      .resolves.toEqualTypeOf<{ flag: boolean }>()
+
+    expectTypeOf(fromFn({ fn: () => 42, provides: 'sync' }).run()).resolves.toEqualTypeOf<{ sync: number }>()
+    expectTypeOf(fromFn({ fn: async () => 42, provides: 'async' }).run()).resolves.toEqualTypeOf<{ async: number }>()
+  })
+
+  test('pipe accumulates provides and preserves the bag when provides is omitted', () => {
+    const flow = fromArray({ items: [1, 2], provides: 'n' })
+      .pipe({ fn: ({ n }) => n * 2, provides: 'double' })
+      .pipe({ fn: ({ n, double }) => expectTypeOf(n + double).toBeNumber() })
+
+    expectTypeOf(flow.run()).resolves.toEqualTypeOf<{ n: number, double: number }>()
+  })
+
+  test('re-providing an existing key replaces its type', () => {
+    const flow = fromArray({ items: [1, 2], provides: 'n' })
+      .pipe({ fn: ({ n }) => String(n), provides: 'n' })
+      .pipe({ fn: (bag) => expectTypeOf(bag.n).toEqualTypeOf<string>() })
+
+    expectTypeOf(flow.run()).resolves.toEqualTypeOf<{ n: string }>()
+  })
+
+  test('async pipe fn provides the awaited value', () => {
+    const flow = fromArray({ items: [1, 2], provides: 'n' })
+      .pipe({ fn: async () => new Date(), provides: 'when' })
+
+    expectTypeOf(flow.run()).resolves.toEqualTypeOf<{ n: number, when: Date }>()
+  })
+
+  test('batch steps provide the element type of the returned array', () => {
+    const flow = fromArray({ items: [1, 2], provides: 'n' })
+      .pipe({
+        fn: (bags) => bags.map(({ n }) => n % 2 === 0),
+        provides: 'even',
+        batch: { maxSize: 10, timeoutMs: 5 },
+      })
+
+    expectTypeOf(flow.run()).resolves.toEqualTypeOf<{ n: number, even: boolean }>()
+  })
+
+  test('parallel accumulates provides from all branches and handles empty steps', () => {
+    const flow = fromArray({ items: [1, 2], provides: 'n' })
+      .parallel([
+        { fn: async ({ n }: { n: number }) => n * 2, provides: 'double' },
+        { fn: async ({ n }: { n: number }) => `${n}`, provides: 'text' },
+        { fn: async () => {} },
+      ])
+      .parallel([])
+
+    expectTypeOf(flow.run()).resolves.toEqualTypeOf<{ n: number, double: number, text: string }>()
+  })
+
+  test('batched parallel branches with provides must return an array of values', () => {
+    const batch = { maxSize: 10, timeoutMs: 5 }
+
+    const flow = fromArray({ items: [1, 2], provides: 'n' })
+      .parallel([
+        { fn: (bags) => bags.map(({ n }) => n * 2), provides: 'double', batch },
+        { fn: async () => {}, batch },
+      ])
+    expectTypeOf(flow.run()).resolves.toEqualTypeOf<{ n: number, double: number }>()
+
+    type ProvidingBranchReturningArray = { fn: (bags: { n: number }[]) => number[], provides: 'ok', batch: BatchConfig }
+    type ProvidingBranchReturningValue = { fn: () => number, provides: 'broken', batch: BatchConfig }
+    expectTypeOf<ProvidingBranchReturningArray>().toExtend<ParallelStep<{ n: number }>>()
+    expectTypeOf<ProvidingBranchReturningValue>().not.toExtend<ParallelStep<{ n: number }>>()
+  })
+
+  test('filter preserves the bag type', () => {
+    const flow = fromArray({ items: [1, 2], provides: 'n' })
+      .filter({ fn: ({ n }) => n > 0 })
+
+    expectTypeOf(flow.run()).resolves.toEqualTypeOf<{ n: number }>()
+  })
+
+  test('reduce replaces the bag with the aggregation plus kept properties', () => {
+    const flow = fromArray({ items: [1, 2], provides: 'n' })
+      .pipe({ fn: ({ n }) => String(n), provides: 's' })
+      .reduce({ fn: (acc: number, { n }) => acc + n, seed: 0, provides: 'sum', keep: ['s'] })
+
+    expectTypeOf(flow.run()).resolves.toEqualTypeOf<{ s: string, sum: number }>()
+  })
+
+  test('reduce constrains keep keys on closed bags and overwrites overlapping provides', () => {
+    const base = fromArray({ items: [1, 2], provides: 'n' })
+      .pipe({ fn: ({ n }) => String(n), provides: 's' })
+
+    const overwritten = base.reduce({
+      fn: (acc: number, { n }) => acc + n,
+      seed: 0,
+      provides: 's',
+      keep: ['s'],
+    })
+    expectTypeOf(overwritten.run()).resolves.toEqualTypeOf<{ s: number }>()
+
+    // Compile-only negative check for invalid keep key on a closed bag
+    void (() => {
+      base.reduce({
+        fn: (acc: number, { n }) => acc + n,
+        seed: 0,
+        provides: 'sum',
+        // @ts-expect-error 'nonExistent' is not a key of { n: number, s: string }
+        keep: ['nonExistent'],
+      })
+    })
+  })
+
+  test('reduce allows arbitrary keep keys on untyped (ValueBag) flows', async () => {
+    async function* generate(initialBag: ValueBag) {
+      yield initialBag.seedValue as number
+    }
+
+    const result = await fromGenerator({ fn: generate, provides: 'n' })
+      .reduce({ fn: (acc: number, { n }) => acc + n, seed: 0, provides: 'sum', keep: ['extra'] })
+      .run({ seedValue: 5, extra: 'kept' })
+
+    expect(result).toEqual({ sum: 5, extra: 'kept' })
+  })
+
+  test('typed bags are closed: only declared properties are accessible', async () => {
+    const result = await fromArray({ items: [1, 2], provides: 'n' })
+      .pipe({
+        fn: (bag) => {
+          expectTypeOf(bag).toEqualTypeOf<{ n: number }>()
+          return bag.n * 2
+        },
+        provides: 'double',
+      })
+      .run()
+
+    expectTypeOf(result).toEqualTypeOf<{ n: number, double: number }>()
+    expectTypeOf(result).not.toHaveProperty('somethingElse')
+  })
+
+  test('declared initialBag types flow bags and enforces run(initialBag) across all operators', async () => {
+    async function* generate(initialBag: { factor: number }) {
+      yield 1 * initialBag.factor
+      yield 2 * initialBag.factor
+    }
+
+    const flow = fromGenerator({ fn: generate, provides: 'n' })
+      .pipe({
+        fn: (bag) => {
+          expectTypeOf(bag).toEqualTypeOf<{ factor: number, n: number }>()
+          return bag.n * bag.factor
+        },
+        provides: 'scaled',
+      })
+      .filter({ fn: ({ scaled }) => scaled > 0 })
+      .parallel([{ fn: async ({ n }: { n: number }) => n + 1, provides: 'plusOne' }])
+
+    expectTypeOf(flow.run({ factor: 10 }))
+      .resolves.toEqualTypeOf<{ factor: number, n: number, scaled: number, plusOne: number }>()
+
+    const reduced = flow.reduce({
+      fn: (acc: number, { scaled }) => acc + scaled,
+      seed: 0,
+      provides: 'total',
+      keep: ['factor'],
+    })
+
+    // Compile-only negative checks: run() requires matching initialBag
+    void (() => {
+      // @ts-expect-error initialBag is required when declared on fromGenerator
+      flow.run()
+      // @ts-expect-error initialBag must match { factor: number }
+      flow.run({ wrong: 1 })
+      // @ts-expect-error factor must be a number
+      flow.run({ factor: 'bad' })
+      // @ts-expect-error InitialBag requirement survives reduce()
+      reduced.run()
+    })
+
+    const result = await reduced.run({ factor: 10 })
+    expect(result).toEqual({ factor: 10, total: 300 })
+  })
+
+  test('fromFn enforces typed initialBag and provides overwrites conflicting initialBag keys', async () => {
+    const fnFlow = fromFn({
+      fn: async (bag: { id: string, value: string }) => Number(bag.value),
+      provides: 'value',
+    })
+
+    expectTypeOf(fnFlow.run({ id: 'a', value: '42' }))
+      .resolves.toEqualTypeOf<{ id: string, value: number }>()
+
+    void (() => {
+      // @ts-expect-error initialBag is required when declared on fromFn
+      fnFlow.run()
+      // @ts-expect-error missing required property 'value'
+      fnFlow.run({ id: 'a' })
+    })
+
+    const result = await fnFlow.run({ id: 'a', value: '42' })
+    expect(result).toEqual({ id: 'a', value: 42 })
+  })
+
+  test('optional initialBag keeps run() optional while still validating passed arguments', async () => {
+    async function* withOptionalParam(initialBag?: { factor: number }) {
+      yield initialBag?.factor ?? 1
+    }
+    const optionalParamFlow = fromGenerator({ fn: withOptionalParam, provides: 'n' })
+    expectTypeOf(optionalParamFlow.run()).resolves.toEqualTypeOf<{ factor?: number, n: number }>()
+    expect(await optionalParamFlow.run()).toEqual({ n: 1 })
+    expect(await optionalParamFlow.run({ factor: 5 })).toEqual({ factor: 5, n: 5 })
+
+    async function* withOptionalProps(initialBag: { factor?: number }) {
+      yield initialBag.factor ?? 2
+    }
+    const optionalPropsFlow = fromGenerator({ fn: withOptionalProps, provides: 'n' })
+    expectTypeOf(optionalPropsFlow.run()).resolves.toEqualTypeOf<{ factor?: number, n: number }>()
+    expect(await optionalPropsFlow.run()).toEqual({ n: 2 })
+    expect(await optionalPropsFlow.run({})).toEqual({ n: 2 })
+    expect(await optionalPropsFlow.run({ factor: 7 })).toEqual({ factor: 7, n: 7 })
+
+    void (() => {
+      // @ts-expect-error factor must be a number when passed
+      optionalParamFlow.run({ factor: 'bad' })
+      // @ts-expect-error factor must be a number when passed
+      optionalPropsFlow.run({ factor: 'bad' })
+    })
+  })
+
+  test('nested sub-flows enforce required initialBag from parent bag', async () => {
+    const subFlow = fromFn({
+      fn: async (bag: { factor: number }) => bag.factor * 10,
+      provides: 'result',
+    })
+
+    const validParent = fromArray({ items: [1, 2], provides: 'factor' })
+      .pipe({ fn: subFlow.run, provides: 'sub' })
+    expectTypeOf(validParent.run())
+      .resolves.toEqualTypeOf<{ factor: number, sub: { factor: number, result: number } }>()
+
+    void (() => {
+      fromArray({ items: [1, 2], provides: 'other' })
+        // @ts-expect-error parent bag { other: number } does not satisfy subFlow InitialBag { factor: number }
+        .pipe({ fn: subFlow.run, provides: 'sub' })
+    })
+
+    const result = await validParent.run()
+    expect(result).toEqual({ factor: 2, sub: { factor: 2, result: 20 } })
+  })
+
+  test('untyped initialBag properties stay reachable through an untyped (ValueBag) flow', async () => {
+    async function* generate(initialBag: ValueBag) {
+      yield initialBag.initial === true
+    }
+
+    const result = await fromGenerator({ fn: generate, provides: 'fromInitial' }).run({ initial: true })
+    expect(result.fromInitial).toBe(true)
+    expect(result.initial).toBe(true)
+  })
+
+  test('runtime behavior matches the declared types', async () => {
+    const result = await fromArray({ items: [1, 2, 3], provides: 'n' })
+      .pipe({ fn: ({ n }) => n * 10, provides: 'tens' })
+      .reduce({ fn: (acc: number, { tens }) => acc + tens, seed: 0, provides: 'total' })
+      .run()
+
+    expect(result).toEqual({ total: 60 })
+  })
+})

@@ -111,9 +111,9 @@ await fromValue({ item: 'WBA123', provides: 'vin' })
 `fromFn` runs the flow exactly once, with the value returned (or resolved) by the function. The function receives the `initialBag` passed to `run()`:
 
 ```typescript
-import { fromFn, ValueBag } from 'caminho'
+import { fromFn } from 'caminho'
 
-await fromFn({ fn: (bag: ValueBag) => fetchNewestCar(bag.manufacturer), provides: 'car' })
+await fromFn({ fn: (bag: { manufacturer: string }) => fetchNewestCar(bag.manufacturer), provides: 'car' })
   .pipe({ fn: saveCar })
   .run({ manufacturer: 'honda' })
 ```
@@ -202,6 +202,34 @@ console.log('result', result)
 // result { "sum": 1_532_600, "manufacturer": "Mazda" }
 ```
 
+#### TypeScript
+The bag type is accumulated automatically as the flow is defined: every `provides` adds a property (re-providing an existing key replaces its type), `parallel` merges the values of all its branches, and `reduce` replaces the bag with the aggregation plus the properties listed in `keep` (which are type-checked against the current bag).  
+No annotations are required, and untyped flows keep working since `ValueBag` defaults to `any`.
+
+```typescript
+const flow = fromArray({ items: [1, 2, 3], provides: 'n' })
+  .pipe({ fn: ({ n }) => n * 10, provides: 'tens' })   // bag is { n: number }
+  .pipe({ fn: ({ n, tens }) => {} })                   // bag is { n: number, tens: number }
+
+const result = await flow.run()                        // result is { n: number, tens: number }
+result.other                                           // compile error: bags are closed
+```
+
+Typed bags are **closed**: only declared properties are accessible. To use `run(initialBag)` properties in a typed flow, declare them by annotating the generator/fn parameter of `fromGenerator` or `fromFn` — they become part of the bag type for every step and are enforced when calling `run(initialBag)`:
+
+```typescript
+async function* generateCars(initialBag: { manufacturer: string }) { /* ... */ }
+
+const flow = fromGenerator({ fn: generateCars, provides: 'carId' })
+  .pipe({ fn: ({ manufacturer, carId }) => {} })  // bag is { manufacturer: string, carId: string }
+
+await flow.run({ manufacturer: 'subaru' })        // required & type-checked
+```
+
+Annotating the parameter as optional (`initialBag?: { ... }`) keeps `run()` optional while still checking any passed argument; annotating it as `ValueBag` keeps the whole flow untyped.
+
+Note: steps receive a copy of the ValueBag, mutating it inside a step does not affect other steps, use `provides` to add values to the bag.
+
 #### Nested Caminhos
 You can combine multiple instances of Caminho in the same execution for nested generators.  
 This approach works with Parallelism, Concurrency and Batching, since the run function will be treated as a normal step.  
@@ -270,7 +298,7 @@ There is no built-in retry or per-item error channel: if an item is allowed to f
 ```typescript
 await fromGenerator({ fn: generateCars, provides: 'carId' })
   .pipe({
-    fn: async ({ carId }: ValueBag) => {
+    fn: async ({ carId }) => {
       try {
         return { ok: true, price: await fetchPrice(carId) }
       } catch (error) {
@@ -279,7 +307,7 @@ await fromGenerator({ fn: generateCars, provides: 'carId' })
     },
     provides: 'priceResult',
   })
-  .filter({ fn: ({ priceResult }: ValueBag) => priceResult.ok })
+  .filter({ fn: ({ priceResult }) => priceResult.ok })
   .pipe({ fn: savePrice })
   .run()
 ```

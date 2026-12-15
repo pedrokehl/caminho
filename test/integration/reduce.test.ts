@@ -1,6 +1,7 @@
 import { fromArray, fromFn, fromGenerator } from '../../src'
 import { sleep } from '../mocks/sleep'
 import { getMockedJobGenerator } from '../mocks/generator.mock'
+import type { Job } from '../mocks/job.mock'
 import { getOnStepFinishedParamsFixture } from '../mocks/stepResult.mock'
 
 describe('Reduce', () => {
@@ -48,7 +49,7 @@ describe('Reduce', () => {
   })
 
   test('Should keep the reduce value and the properties passed to "keep"', async () => {
-    const generatorMock = getMockedJobGenerator(4)
+    const generatorMock: (initialBag: { initial: boolean }) => AsyncGenerator<Job> = getMockedJobGenerator(4)
     const saveJob = jest.fn()
     const reduceFn = jest.fn().mockImplementation((acc, bag) => (acc + Number(bag.job.job_id)))
 

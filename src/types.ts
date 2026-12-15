@@ -1,27 +1,153 @@
 import type { BatchParams } from './operators/batch'
-import type { FilterPredicate } from './operators/filter'
 import type { PipeParams } from './operators/pipe'
-import type { ReduceParams } from './operators/reduce'
 import type { InternalOnStepFinished } from './utils/onStepFinished'
 import type { InternalOnStepStarted } from './utils/onStepStarted'
-
-export interface Caminho {
-  pipe: (pipeParams: PipeGenericParams) => this
-  /**
-  * receives an array of StepFunctions and each provided step has the same parameters and behavior as a pipe.
-  * Useful only for Asynchronous operations given NodeJS's single-threaded nature.
-   */
-  parallel: (multiPipeParams: PipeGenericParams[]) => this
-  filter: (filterParams: { fn: FilterPredicate, name?: string }) => this
-  reduce: <T>(reduceParams: ReduceParams<T>) => this
-  run(initialBag?: ValueBag): Promise<ValueBag>
-}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type ValueBag = any
 
+export type BatchConfig = {
+  /**
+  * Defines the maximum number of items that a batch can contain.
+  */
+  maxSize: number
+  /**
+  * Time before a batch is dispatched if the maxSize is not achieved before.
+  */
+  timeoutMs: number
+}
+
+type StepCommonParams = {
+  /**
+  * Name of the step, useful when logging the steps
+  */
+  name?: string
+  /**
+  * Concurrency is unlimited by default, it means a step can be run concurrently as many times as the flow produces
+  * You can limit the concurrency by using the `maxConcurrency` property.
+  */
+  maxConcurrency?: number
+}
+
+export type PipeParamsProvides<Bag, P extends string, V> = StepCommonParams & {
+  provides: P
+  batch?: undefined
+  fn: (valueBag: Bag) => V
+}
+
+export type PipeParamsNoProvides<Bag> = StepCommonParams & {
+  provides?: undefined
+  batch?: undefined
+  fn: (valueBag: Bag) => unknown
+}
+
+export type BatchParamsProvides<Bag, P extends string, V> = StepCommonParams & {
+  provides: P
+  batch: BatchConfig
+  fn: (valueBags: Bag[]) => readonly V[] | Promise<readonly V[]>
+}
+
+export type BatchParamsNoProvides<Bag> = StepCommonParams & {
+  provides?: undefined
+  batch: BatchConfig
+  fn: (valueBags: Bag[]) => unknown
+}
+
+export type ParallelStep<Bag> =
+  | (StepCommonParams & {
+    provides: string
+    batch: BatchConfig
+    fn: (valueBags: Bag[]) => readonly ValueBag[] | Promise<readonly ValueBag[]>
+  })
+  | (StepCommonParams & { provides?: undefined, batch: BatchConfig, fn: (valueBags: Bag[]) => unknown })
+  | (StepCommonParams & { provides?: string, batch?: undefined, fn: (valueBag: Bag) => unknown })
+
+type IsAny<T> = 0 extends 1 & T ? true : false
+type IsUnknown<T> = IsAny<T> extends true ? false : unknown extends T ? true : false
+type Flatten<T> = { [K in keyof T]: T[K] }
+
+/**
+ * Starting bag of a flow: keeps untyped (`ValueBag`) when `I` is `any`, starts closed from
+ * `provides` when `I` is `unknown` (0-arg entry point), and spreads `I` otherwise (`provides`
+ * overwrites any conflicting key).
+ */
+export type SeededBag<I, P extends string, V> =
+  IsAny<I> extends true ? ValueBag
+  : IsUnknown<I> extends true ? Record<P, V>
+  : undefined extends I ? Flatten<Omit<Partial<NonNullable<I>>, P> & Record<P, V>>
+  : Flatten<Omit<I, P> & Record<P, V>>
+
+/** Providing an existing key replaces its type, matching the runtime overwrite (object spread). */
+export type Provided<Bag, P extends string, V> =
+  IsAny<Bag> extends true ? ValueBag : Flatten<Omit<Bag, P> & Record<P, V>>
+
+type UnionToIntersection<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never
+
+type StepProvidedValue<S> = S extends { batch: BatchConfig, fn: (...args: never[]) => infer R }
+  ? (Awaited<R> extends readonly (infer E)[] ? E : unknown)
+  : S extends { fn: (...args: never[]) => infer R } ? Awaited<R> : never
+
+type StepProvides<S> = S extends { provides: infer P extends string }
+  ? { [K in P]: StepProvidedValue<S> }
+  : never
+
+export type ParallelProvides<Steps extends readonly unknown[]> =
+  [StepProvides<Steps[number]>] extends [never] ? unknown : UnionToIntersection<StepProvides<Steps[number]>>
+
+export type ParallelResult<Bag, Steps extends readonly unknown[]> = IsAny<Bag> extends true
+  ? ValueBag
+  : Flatten<Omit<Bag, keyof ParallelProvides<Steps>> & ParallelProvides<Steps>>
+
+export type ReduceKeepKey<Bag> = IsAny<Bag> extends true ? string : Extract<keyof Bag, string>
+
+export type TypedReduceParams<Bag, P extends string, A, K extends ReduceKeepKey<Bag>> = {
+  name?: string
+  /**
+  * Similar to a callback provided to Array.reduce
+  */
+  fn: (acc: A, value: Bag, index: number) => A
+  /**
+  * Properties to keep in the bag after reducing, keep in mind only the last known value is kept
+  */
+  keep?: readonly K[]
+  seed: A
+  provides: P
+}
+
+export type ReducedBag<Bag, P extends string, A, K extends string> =
+  Flatten<Omit<{ [Key in K]: Key extends keyof Bag ? Bag[Key] : ValueBag }, P> & Record<P, A>>
+
+export type RunArgs<InitialBag> =
+  IsAny<InitialBag> extends true ? [initialBag?: ValueBag]
+  : IsUnknown<InitialBag> extends true ? [initialBag?: ValueBag]
+  : Record<never, never> extends InitialBag ? [initialBag?: InitialBag]
+  : undefined extends InitialBag ? [initialBag?: InitialBag]
+  : [initialBag: InitialBag]
+
+export interface Caminho<Bag = ValueBag, InitialBag = ValueBag> {
+  getNumberOfItemsFlowing(): number | undefined
+  pipe<P extends string, V>(pipeParams: BatchParamsProvides<Bag, P, V>): Caminho<Provided<Bag, P, V>, InitialBag>
+  pipe(pipeParams: BatchParamsNoProvides<Bag>): Caminho<Bag, InitialBag>
+  pipe<P extends string, V>(
+    pipeParams: PipeParamsProvides<Bag, P, V>,
+  ): Caminho<Provided<Bag, P, Awaited<V>>, InitialBag>
+  pipe(pipeParams: PipeParamsNoProvides<Bag>): Caminho<Bag, InitialBag>
+  /**
+  * Runs each step concurrently for the same item, useful only for asynchronous operations
+  * given NodeJS's single-threaded nature. Values are emitted in completion order.
+  */
+  parallel<const Steps extends readonly ParallelStep<Bag>[]>(
+    steps: Steps,
+  ): Caminho<ParallelResult<Bag, Steps>, InitialBag>
+  filter(filterParams: { fn: (valueBag: Bag, index: number) => boolean, name?: string }): Caminho<Bag, InitialBag>
+  reduce<P extends string, A, K extends ReduceKeepKey<Bag> = never>(
+    reduceParams: TypedReduceParams<Bag, P, A, K>,
+  ): Caminho<ReducedBag<Bag, P, A, K>, InitialBag>
+  run(...args: RunArgs<InitialBag>): Promise<Bag>
+}
+
 export type PipeGenericParams = PipeParams | BatchParams
-export type PipeGenericParamsProvides = PipeGenericParams & { provides: string };
+export type PipeGenericParamsProvides = PipeGenericParams & { provides: string }
 
 export type OnStepStarted = (params: OnStepStartedParams) => void
 export type OnStepFinished = (params: OnStepFinishedParams) => void

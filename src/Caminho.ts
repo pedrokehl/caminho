@@ -1,6 +1,23 @@
 import { from, lastValueFrom, tap } from 'rxjs'
 
-import type { ValueBag, PipeGenericParams, CaminhoOptions, Loggers, Caminho as CaminhoInterface } from './types'
+import type {
+  ValueBag,
+  PipeGenericParams,
+  CaminhoOptions,
+  Loggers,
+  Caminho as CaminhoInterface,
+  PipeParamsProvides,
+  PipeParamsNoProvides,
+  BatchParamsProvides,
+  BatchParamsNoProvides,
+  ParallelStep,
+  ParallelResult,
+  Provided,
+  ReduceKeepKey,
+  TypedReduceParams,
+  ReducedBag,
+  RunArgs,
+} from './types'
 import type { FromGeneratorParams } from './from'
 
 import { wrapGenerator, wrapGeneratorWithBackPressure } from './operators/generator'
@@ -24,7 +41,7 @@ import { generateId } from './utils/generateId'
 
 type Generator = (initialBag: ValueBag, runId: string) => AsyncGenerator<ValueBag>
 
-export class Caminho implements CaminhoInterface {
+export class Caminho<Bag = ValueBag, InitialBag = ValueBag> implements CaminhoInterface<Bag, InitialBag> {
   private generator: Generator
   private operators: OperatorApplierWithRunId[] = []
   private pendingDataControl?: PendingDataControl
@@ -44,32 +61,53 @@ export class Caminho implements CaminhoInterface {
     return this.pendingDataControl?.size
   }
 
-  public pipe(params: PipeGenericParams): this {
+  public pipe<P extends string, V>(
+    params: BatchParamsProvides<Bag, P, V>,
+  ): CaminhoInterface<Provided<Bag, P, V>, InitialBag>
+
+  public pipe(params: BatchParamsNoProvides<Bag>): CaminhoInterface<Bag, InitialBag>
+  public pipe<P extends string, V>(
+    params: PipeParamsProvides<Bag, P, V>,
+  ): CaminhoInterface<Provided<Bag, P, Awaited<V>>, InitialBag>
+
+  public pipe(params: PipeParamsNoProvides<Bag>): CaminhoInterface<Bag, InitialBag>
+  public pipe(params: PipeGenericParams): CaminhoInterface<ValueBag, InitialBag> {
     const operatorApplier = this.getApplierForPipeOrBatch(params)
     this.addOperatorApplier(() => operatorApplier)
-    return this
+    return this as unknown as CaminhoInterface<ValueBag, InitialBag>
   }
 
-  public parallel(params: PipeGenericParams[]): this {
+  public parallel<const Steps extends readonly ParallelStep<Bag>[]>(
+    steps: Steps,
+  ): CaminhoInterface<ParallelResult<Bag, Steps>, InitialBag>
+
+  public parallel(params: PipeGenericParams[]): CaminhoInterface<ValueBag, InitialBag> {
     const operatorAppliers: OperatorApplier[] = params.map((param) => this.getApplierForPipeOrBatch(param))
     const operatorApplier = parallel(params, operatorAppliers)
     this.addOperatorApplier(() => operatorApplier)
-    return this
+    return this as unknown as CaminhoInterface<ValueBag, InitialBag>
   }
 
-  public filter(params: { fn: FilterPredicate, name?: string }): this {
+  public filter(
+    params: { fn: (valueBag: Bag, index: number) => boolean, name?: string },
+  ): CaminhoInterface<Bag, InitialBag> {
     const loggers = this.getLoggers(params)
-    this.addOperatorApplier(filter(params.fn, loggers, this.pendingDataControl))
+    this.addOperatorApplier(filter(params.fn as FilterPredicate, loggers, this.pendingDataControl))
     return this
   }
 
-  public reduce<T>(reduceParams: ReduceParams<T>): this {
+  public reduce<P extends string, A, K extends ReduceKeepKey<Bag> = never>(
+    reduceParams: TypedReduceParams<Bag, P, A, K>,
+  ): CaminhoInterface<ReducedBag<Bag, P, A, K>, InitialBag>
+
+  public reduce<T>(reduceParams: ReduceParams<T>): CaminhoInterface<ValueBag, InitialBag> {
     const loggers = this.getLoggers(reduceParams)
     this.addOperatorApplier(reduce(reduceParams, loggers, this.pendingDataControl))
-    return this
+    return this as unknown as CaminhoInterface<ValueBag, InitialBag>
   }
 
-  public async run(initialBag?: ValueBag): Promise<ValueBag> {
+  public async run(...args: RunArgs<InitialBag>): Promise<Bag> {
+    const [initialBag] = args as [ValueBag?]
     const runId = generateId()
     const initial$ = from(this.generator({ ...initialBag }, runId))
     const observable$ = this.operators.reduce((acc, operator) => applyOperator(acc, operator, runId), initial$)
