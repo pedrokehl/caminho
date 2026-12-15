@@ -2,38 +2,39 @@
   "name": "caminho",
   "version": "1.7.8",
   "description": "Tool for creating efficient data pipelines in a JavaScript environment",
-  "main": "./dist/cjs/index.js",
-  "module": "./dist/esm/index.js",
-  "types": "index.d.ts",
-  "typesVersions": {
-    ">=4.2": {
-      "*": [
-        "dist/types/*"
-      ]
-    }
-  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.cts",
   "sideEffects": false,
   "exports": {
     ".": {
-      "types": "./dist/types/index.d.ts",
-      "node": "./dist/cjs/index.js",
-      "require": "./dist/cjs/index.js",
-      "default": "./dist/esm/index.js"
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./package.json": "./package.json"
   },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
-    "compile": "tsc -b ./tsconfig.cjs.json ./tsconfig.esm.json ./tsconfig.types.json",
-    "build": "npm run clean && npm run compile",
+    "build": "tsdown",
     "clean": "rm -rf ./dist",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "test": "jest --coverage",
     "test:watch": "jest -o --watch",
-    "lint": "eslint ./src ./test ./benchmark ./eslint.config.mjs",
+    "test:e2e": "node ./test/e2e/run.mjs",
+    "lint": "eslint ./src ./test ./benchmark ./eslint.config.mjs ./tsdown.config.ts",
     "lint:fix": "npm run lint -- --fix",
     "benchmark:micro": "tsx ./benchmark/micro.benchmark.ts",
     "benchmark:parallel": "tsx ./benchmark/parallel.benchmark.ts",
     "benchmark:subflow": "tsx ./benchmark/subFlow.benchmark.ts",
-    "prepublishOnly": "npm test && npm run build"
+    "prepublishOnly": "npm test && npm run typecheck && npm run build"
   },
   "repository": {
     "type": "git",
@@ -66,6 +67,7 @@
     "jest": "^30.5.2",
     "tinybench": "^6.2.5",
     "ts-jest": "^29.4.15",
+    "tsdown": "^0.21.10",
     "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0"

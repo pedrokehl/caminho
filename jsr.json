@@ -7,6 +7,11 @@
     "benchmark/*",
     "test/*",
     "eslint.config.mjs",
+    "jest.config.js",
+    "package-lock.json",
+    ".nvmrc",
+    "tsdown.config.ts",
+    "tsconfig*.json",
     "AGENTS.md",
     "CLAUDE.md"
   ],
