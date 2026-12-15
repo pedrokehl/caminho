@@ -42,6 +42,10 @@ function joinBranches(
 ): Observable<ValueBag> {
   return new Observable<ValueBag>((subscriber) => {
     const branchCount = branches.length
+    if (branchCount === 0) {
+      subscriber.complete()
+      return undefined
+    }
     let remaining = branchCount
 
     function onBranchEmission(branchIndex: number, valueBag: ValueBag) {

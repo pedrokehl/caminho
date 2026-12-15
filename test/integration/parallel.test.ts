@@ -73,6 +73,7 @@ test('Parallel steps with variable latency should not mix values across items', 
   expect(results).toHaveLength(5)
   for (const valueBag of results) {
     expect(valueBag).toEqual({ id: valueBag.id, a: `A${valueBag.id}`, b: `B${valueBag.id}` })
+    expect(Object.getOwnPropertySymbols(valueBag)).toEqual([])
   }
 })
 
@@ -104,6 +105,7 @@ test('Parallel batch steps with variable latency should not mix values across it
   expect(results).toHaveLength(5)
   for (const valueBag of results) {
     expect(valueBag).toEqual({ id: valueBag.id, a: `A${valueBag.id}`, b: `B${valueBag.id}` })
+    expect(Object.getOwnPropertySymbols(valueBag)).toEqual([])
   }
 })
 
@@ -125,6 +127,14 @@ test('Parallel steps mixing non-providing and providing steps should read values
     { id: 2, b: 'B2' },
     { id: 3, b: 'B3' },
   ])
+})
+
+test('Parallel with an empty step list should complete immediately without hanging', async () => {
+  const result = await fromGenerator({ fn: getMockedGenerator([1, 2, 3]), provides: 'id' })
+    .parallel([])
+    .run({ initial: true })
+
+  expect(result).toEqual({ initial: true })
 })
 
 test('Parallel steps should use the most efficient path for emiting values', async () => {
