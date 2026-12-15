@@ -80,8 +80,8 @@ find code that breaks one.
   tests for helper branches and integration tests for flow behavior.
 - Timing-sensitive assertions are banned; assert ordering properties and counts, not exact
   interleavings of step logs. Real-clock sleeps in tests should stay in the low milliseconds.
-- To release:
-  1. Bump the version in **both** `package.json` and `jsr.json`.
-  2. Update `CHANGELOG.md`, moving entries from Unreleased to the new version.
-  3. Publishing to npm and jsr happens via the `publish-npm.yml` and `publish-jsr.yml` workflows
-     (npm uses trusted publishing; jsr publishes `src/` directly, so `src` must compile standalone).
+- Releasing is automated via `release-please` (`.github/workflows/release-please.yml`):
+  1. Conventional Commits merged to `master` (`fix:`, `feat:`, `perf:`, `feat!:`) automatically open/update
+     a Release PR that bumps **both** `package.json` and `jsr.json` and updates `CHANGELOG.md`.
+  2. Merging the Release PR creates the GitHub Release and tag, then publishes to npm (OIDC trusted
+     publishing) and JSR (`src/` is published directly, so `src` must compile standalone).
