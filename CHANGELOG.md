@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.8](https://github.com/pedrokehl/caminho/compare/1.7.7...1.7.8) (2026-12-15)
+
+
+### Performance Improvements
+
+* replace per-item Date/logger allocations with performance.now() and no-op stubs (~6% higher throughput across pipe, reduce, and nested flows) ([c7b5979](https://github.com/pedrokehl/caminho/commit/c7b597998d3dfb29e7788a4a11780fbbb618b6e1))
+* replace RxJS bufferTime with custom bufferSizeOrTimeout operator (~10% faster batching, no idle timers) ([c7b5979](https://github.com/pedrokehl/caminho/commit/c7b597998d3dfb29e7788a4a11780fbbb618b6e1))
+
 ## [1.7.7](https://github.com/pedrokehl/caminho/compare/1.7.6...1.7.7) (2026-12-15)
 
 
