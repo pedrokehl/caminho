@@ -6,7 +6,6 @@ import type {
   CaminhoOptions,
   Loggers,
   Caminho as CaminhoInterface,
-  InitialCaminho,
   PipeParamsProvides,
   PipeParamsNoProvides,
   BatchParamsProvides,
@@ -20,7 +19,6 @@ import type {
   ReducedBag,
   RunArgs,
   WithInitialBag,
-  MergedInitialBag,
 } from './types'
 import type { FromGeneratorParams } from './from'
 
@@ -45,7 +43,7 @@ import { generateId } from './utils/generateId'
 
 type Generator = (initialBag: ValueBag, runId: string) => AsyncGenerator<ValueBag>
 
-export class Caminho<Bag = ValueBag, InitialBag = ValueBag> implements InitialCaminho<Bag, InitialBag> {
+export class Caminho<Bag = ValueBag, InitialBag = ValueBag> implements CaminhoInterface<Bag, InitialBag> {
   private generator: Generator
   private operators: OperatorApplierWithRunId[] = []
   private pendingDataControl?: PendingDataControl
@@ -65,8 +63,8 @@ export class Caminho<Bag = ValueBag, InitialBag = ValueBag> implements InitialCa
     return this.pendingDataControl?.size
   }
 
-  public withInitialBag<I>(): CaminhoInterface<WithInitialBag<Bag, I>, MergedInitialBag<InitialBag, I>> {
-    return this as unknown as CaminhoInterface<WithInitialBag<Bag, I>, MergedInitialBag<InitialBag, I>>
+  public withInitialBag<I extends object>(): CaminhoInterface<WithInitialBag<Bag, I>, I> {
+    return this as unknown as CaminhoInterface<WithInitialBag<Bag, I>, I>
   }
 
   public pipe<P extends string, V>(

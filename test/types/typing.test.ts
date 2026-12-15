@@ -69,6 +69,20 @@ describe('ValueBag typing', () => {
           provides: 'broken',
           batch: { maxSize: 10, timeoutMs: 5 },
         })
+      fromArray({ items: [1, 2], provides: 'n' })
+        // @ts-expect-error providing batch step cannot return void
+        .pipe({
+          fn: () => {},
+          provides: 'brokenVoid',
+          batch: { maxSize: 10, timeoutMs: 5 },
+        })
+      fromArray({ items: [1, 2], provides: 'n' })
+        // @ts-expect-error providing batch step cannot return Promise<void>
+        .pipe({
+          fn: async () => {},
+          provides: 'brokenAsyncVoid',
+          batch: { maxSize: 10, timeoutMs: 5 },
+        })
     })
   })
 
@@ -86,6 +100,15 @@ describe('ValueBag typing', () => {
 
     const typedFlow = fromArray({ items: [1, 2], provides: 'n' })
     expectTypeOf(typedFlow.pipe(pipeStep).run()).resolves.toEqualTypeOf<ValueBag>()
+
+    const dynamicKey: string = 'dyn'
+    expectTypeOf(typedFlow.pipe({ fn: ({ n }) => Boolean(n), provides: dynamicKey }).run())
+      .resolves.toEqualTypeOf<ValueBag>()
+    expectTypeOf(typedFlow.parallel([{ fn: ({ n }) => Boolean(n), provides: dynamicKey }]).run())
+      .resolves.toEqualTypeOf<ValueBag>()
+    expectTypeOf(typedFlow.parallel([pipeStep]).run()).resolves.toEqualTypeOf<ValueBag>()
+    const dynamicSteps: ParallelStep<{ n: number }>[] = [{ fn: ({ n }) => n + 1, provides: 'm' }]
+    expectTypeOf(typedFlow.parallel(dynamicSteps).run()).resolves.toEqualTypeOf<ValueBag>()
   })
 
   test('parallel accumulates provides with unannotated non-batch callbacks and last-branch-wins on duplicates', () => {
@@ -265,8 +288,13 @@ describe('ValueBag typing', () => {
       fn: async (bag: { a: number } | { b: string }) => ('a' in bag ? bag.a : bag.b.length),
       provides: 'len',
     })
-    expectTypeOf(unionFlow.run({ a: 1 }))
-      .resolves.toEqualTypeOf<{ a: number, len: number } | { b: string, len: number }>()
+      .pipe({ fn: ({ len }) => len * 2, provides: 'doubled' })
+      .parallel([{ fn: async ({ doubled }) => `${doubled}`, provides: 'label' }])
+
+    expectTypeOf(unionFlow.run({ a: 1 })).resolves.toEqualTypeOf<
+      | { a: number, len: number, doubled: number, label: string }
+      | { b: string, len: number, doubled: number, label: string }
+    >()
 
     void (() => {
       // @ts-expect-error initialBag is required when declared on fromFn
@@ -369,6 +397,13 @@ describe('ValueBag typing', () => {
       arrayFlow.run({ factor: 'bad', n: 'x' })
       // @ts-expect-error tenantId is required after withInitialBag
       valueFlow.run()
+      // @ts-expect-error withInitialBag rejects non-object primitives
+      fromArray({ items: [1], provides: 'n' }).withInitialBag<string>()
+      // @ts-expect-error withInitialBag is not available when fromFn already declared initialBag
+      fromFn({ fn: (b: { a: number }) => b.a, provides: 'n' }).withInitialBag<{ b: string }>()
+      fromGenerator({ fn: async function* (b: { a: number }) { yield b.a }, provides: 'n' })
+        // @ts-expect-error withInitialBag is not available when fromGenerator already declared initialBag
+        .withInitialBag<{ b: string }>()
       // @ts-expect-error withInitialBag cannot be called twice
       fromArray({ items: [1], provides: 'n' }).withInitialBag<{ a: number }>().withInitialBag<{ b: string }>()
       // @ts-expect-error withInitialBag is not available after pipe()

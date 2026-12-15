@@ -58,7 +58,7 @@ export type DynamicPipeParams<Bag> =
   | (StepCommonParams & {
     provides?: string
     batch: BatchConfig
-    fn: (valueBags: Bag[]) => readonly ValueBag[] | Promise<readonly ValueBag[]> | void | Promise<void>
+    fn: (valueBags: Bag[]) => readonly ValueBag[] | Promise<readonly ValueBag[]>
   })
 
 export type ParallelStep<Bag> =
@@ -70,7 +70,7 @@ export type ParallelStep<Bag> =
   | (StepCommonParams & { provides?: undefined, batch: BatchConfig, fn: (valueBags: Bag[]) => unknown })
   | (StepCommonParams & { provides?: string, batch?: undefined, fn: (valueBag: Bag) => unknown })
 
-type IsAny<T> = 0 extends 1 & T ? true : false
+type IsAny<T> = boolean extends (T extends never ? true : false) ? true : false
 type IsUnknown<T> = IsAny<T> extends true ? false : unknown extends T ? true : false
 type Flatten<T> = { [K in keyof T]: T[K] } & {}
 
@@ -81,27 +81,34 @@ export type SeededBag<I, P extends string, V> =
   : I extends unknown ? Flatten<Omit<I, P> & Record<P, V>>
   : never
 
-// Re-providing overwrites the key's type (matches runtime spread)
+// Re-providing overwrites the key's type (matches runtime spread); wide string widens to ValueBag
 export type Provided<Bag, P extends string, V> =
-  IsAny<Bag> extends true ? ValueBag : Flatten<Omit<Bag, P> & Record<P, V>>
+  IsAny<Bag> extends true ? ValueBag
+  : string extends P ? ValueBag
+  : Bag extends unknown ? Flatten<Omit<Bag, P> & Record<P, V>>
+  : never
 
 type StepProvidedValue<S> = S extends { batch: BatchConfig, fn: (...args: never[]) => infer R }
   ? (Awaited<R> extends readonly (infer E)[] ? E : unknown)
   : S extends { fn: (...args: never[]) => infer R } ? Awaited<R> : never
 
+type ApplyParallelStep<Bag, Head> =
+  Head extends { provides: infer P extends string }
+    ? Provided<Bag, P, StepProvidedValue<Head>>
+    : 'provides' extends keyof Head
+      ? ([Exclude<Head['provides'], undefined>] extends [never] ? Bag : ValueBag)
+      : Bag
+
 // Left-to-right fold: last branch wins on duplicate keys
 type MergeParallelSteps<Bag, Steps extends readonly unknown[]> =
   Steps extends readonly [infer Head, ...infer Tail]
-    ? MergeParallelSteps<
-      Head extends { provides: infer P extends string }
-        ? Omit<Bag, P> & Record<P, StepProvidedValue<Head>>
-        : Bag,
-      Tail
-    >
+    ? MergeParallelSteps<ApplyParallelStep<Bag, Head>, Tail>
     : Bag
 
 export type ParallelResult<Bag, Steps extends readonly unknown[]> =
-  IsAny<Bag> extends true ? ValueBag : Flatten<MergeParallelSteps<Bag, Steps>>
+  IsAny<Bag> extends true ? ValueBag
+  : number extends Steps['length'] ? ValueBag
+  : MergeParallelSteps<Bag, Steps>
 
 export type ReduceKeepKey<Bag> = IsAny<Bag> extends true ? string : Extract<keyof Bag, string>
 
@@ -133,14 +140,7 @@ export type RunArgs<InitialBag> =
 export type WithInitialBag<Bag, I> =
   IsAny<Bag> extends true ? ValueBag
   : IsAny<I> extends true ? ValueBag
-  : I extends unknown ? Flatten<Omit<I, keyof Bag> & Bag>
-  : never
-
-export type MergedInitialBag<Current, Next> =
-  IsAny<Next> extends true ? ValueBag
-  : IsAny<Current> extends true ? Next
-  : IsUnknown<Current> extends true ? Next
-  : Current extends unknown ? (Next extends unknown ? Flatten<Omit<Current, keyof Next> & Next> : never)
+  : Bag extends unknown ? (I extends unknown ? Flatten<Omit<I, keyof Bag> & Bag> : never)
   : never
 
 export interface Caminho<Bag = ValueBag, InitialBag = ValueBag> {
@@ -166,13 +166,16 @@ export interface Caminho<Bag = ValueBag, InitialBag = ValueBag> {
   run(...args: RunArgs<InitialBag>): Promise<Bag>
 }
 
-export interface InitialCaminho<Bag = ValueBag, InitialBag = ValueBag> extends Caminho<Bag, InitialBag> {
+export interface InitialCaminho<Bag = ValueBag> extends Caminho<Bag, unknown> {
   /**
   * Declares the `initialBag` type passed to `run()`, adding its properties to the bag
   * and type-checking `run(initialBag)`.
   */
-  withInitialBag<I>(): Caminho<WithInitialBag<Bag, I>, MergedInitialBag<InitialBag, I>>
+  withInitialBag<I extends object>(): Caminho<WithInitialBag<Bag, I>, I>
 }
+
+export type FromEntryResult<I, P extends string, V> =
+  IsUnknown<I> extends true ? InitialCaminho<Record<P, V>> : Caminho<SeededBag<I, P, V>, I>
 
 export type PipeGenericParams = PipeParams | BatchParams
 export type PipeGenericParamsProvides = PipeGenericParams & { provides: string }
