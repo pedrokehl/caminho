@@ -33,7 +33,7 @@ small fluent API. Published as `caminho` on npm and `@pedrokehl/caminho` on jsr.
 - Keep comments succinct and only add them when necessary to explain non-obvious behavior or
   reasons (avoid restating what the code already says).
 - `npm run build` bundles CJS, ESM, and per-format `.d.cts`/`.d.mts` declarations into `dist/` via `tsdown`.
-- `npm run typecheck` runs `tsc --noEmit -p tsconfig.test.json` (needed because `ts-jest` skips full type-checking under `isolatedModules: true`).
+- `npm run typecheck` runs `tsc --noEmit` against both `tsconfig.base.json` (`src/`) and `tsconfig.test.json` (`test/`), since `ts-jest` skips full type-checking under `isolatedModules: true`.
 - `npm run test:e2e` packs the tarball and verifies CJS, ESM, and `nodenext` `.mts`/`.cts` consumers in an isolated scratch project.
 - `npm run benchmark:micro` runs the tinybench micro-benchmark suite; CI runs `base` and PR
   back-to-back on the same runner and posts a comparison table on the PR.

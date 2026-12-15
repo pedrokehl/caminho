@@ -5,8 +5,14 @@ const packageJson = require('caminho/package.json')
 
 async function testFullFlow() {
   const batchSizes = []
-  const result = await fromArray({ items: [1, 2, 3, 4], provides: 'n' }, { maxItemsFlowing: 2 })
-    .pipe({ fn: (bag) => bag.n * 2, provides: 'double' })
+  const startedSteps = new Set()
+  const finishedSteps = new Set()
+  const result = await fromArray({ items: [1, 2, 3, 4], provides: 'n' }, {
+    maxItemsFlowing: 2,
+    onStepStarted: ({ name }) => startedSteps.add(name),
+    onStepFinished: ({ name }) => finishedSteps.add(name),
+  })
+    .pipe({ fn: function doubleN(bag) { return bag.n * 2 }, provides: 'double' })
     .filter({ fn: (bag) => bag.double !== 4 })
     .parallel([
       { fn: (bag) => `name-${bag.n}`, provides: 'name' },
@@ -25,6 +31,8 @@ async function testFullFlow() {
 
   assert.equal(result.sum, 3 + 7 + 9)
   assert.equal(batchSizes.reduce((acc, size) => acc + size, 0), 3)
+  assert.ok(startedSteps.has('asyncGeneratorFromArray'))
+  assert.ok(finishedSteps.has('doubleN'))
 }
 
 async function testEntryPoints() {

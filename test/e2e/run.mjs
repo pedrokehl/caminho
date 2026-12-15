@@ -6,12 +6,20 @@ import { fileURLToPath } from 'node:url'
 
 const e2eDir = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(e2eDir, '..', '..')
+const skipBuild = process.argv.includes('--skip-build')
+
+function fail(step, result) {
+  console.error(`\nE2E FAILED at: ${step}`)
+  if (result.error) {
+    console.error(result.error)
+  }
+  process.exit(result.status ?? 1)
+}
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { stdio: ['ignore', 'inherit', 'inherit'], ...options })
   if (result.status !== 0) {
-    console.error(`\nE2E FAILED at: ${command} ${args.join(' ')}`)
-    process.exit(result.status ?? 1)
+    fail(`${command} ${args.join(' ')}`, result)
   }
   return result
 }
@@ -22,8 +30,7 @@ function packTarball(destination) {
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   if (result.status !== 0) {
-    console.error('\nE2E FAILED at: npm pack')
-    process.exit(result.status ?? 1)
+    fail('npm pack', result)
   }
   const tarballName = result.stdout.toString().trim().split('\n').pop()
   return path.join(destination, tarballName)
@@ -53,8 +60,10 @@ function setupScratchProject(tmpDir, tarballPath) {
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'caminho-e2e-'))
 try {
-  console.log('e2e: building')
-  run('npm', ['run', 'build'], { cwd: repoRoot })
+  if (!skipBuild) {
+    console.log('e2e: building')
+    run('npm', ['run', 'build'], { cwd: repoRoot })
+  }
 
   console.log('e2e: packing')
   const tarballPath = packTarball(tmpDir)
@@ -69,7 +78,7 @@ try {
   console.log('e2e: type-checking nodenext consumers (.mts and .cts)')
   const tscBin = path.join(repoRoot, 'node_modules', '.bin', 'tsc')
   run(tscBin, [
-    '--noEmit', '--strict', '--skipLibCheck',
+    '--noEmit', '--strict',
     '--module', 'nodenext', '--moduleResolution', 'nodenext',
     'consumer-types.mts', 'consumer-types.cts',
   ], { cwd: scratchDir })
