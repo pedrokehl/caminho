@@ -29,7 +29,7 @@
     "test": "jest --coverage",
     "test:watch": "jest -o --watch",
     "test:e2e": "node ./test/e2e/run.mjs",
-    "lint": "eslint ./src ./test ./benchmark ./eslint.config.mjs ./tsdown.config.ts",
+    "lint": "eslint ./src ./test ./benchmark ./eslint.config.mjs ./tsdown.config.mts",
     "lint:fix": "npm run lint -- --fix",
     "benchmark:micro": "tsx ./benchmark/micro.benchmark.ts",
     "benchmark:parallel": "tsx ./benchmark/parallel.benchmark.ts",

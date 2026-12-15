@@ -8,12 +8,18 @@ const e2eDir = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(e2eDir, '..', '..')
 const skipBuild = process.argv.includes('--skip-build')
 
+class E2EError extends Error {
+  constructor(message, exitCode) {
+    super(message)
+    this.exitCode = exitCode
+  }
+}
+
 function fail(step, result) {
-  console.error(`\nE2E FAILED at: ${step}`)
   if (result.error) {
     console.error(result.error)
   }
-  process.exit(result.status ?? 1)
+  throw new E2EError(`E2E FAILED at: ${step}`, result.status ?? 1)
 }
 
 function run(command, args, options = {}) {
@@ -36,13 +42,24 @@ function packTarball(destination) {
   return path.join(destination, tarballName)
 }
 
+function assertCleanDeclarations(packageDir) {
+  for (const dtsFile of ['dist/index.d.mts', 'dist/index.d.cts']) {
+    const content = fs.readFileSync(path.join(packageDir, dtsFile), 'utf8')
+    if (content.includes('sourceMappingURL=')) {
+      throw new E2EError(`E2E FAILED: dangling sourceMappingURL in ${dtsFile}`, 1)
+    }
+  }
+}
+
 function setupScratchProject(tmpDir, tarballPath) {
   const scratchDir = path.join(tmpDir, 'app')
   const nodeModules = path.join(scratchDir, 'node_modules')
+  const installedPkg = path.join(nodeModules, 'caminho')
   fs.mkdirSync(nodeModules, { recursive: true })
 
   run('tar', ['xzf', tarballPath, '-C', tmpDir])
-  fs.renameSync(path.join(tmpDir, 'package'), path.join(nodeModules, 'caminho'))
+  fs.renameSync(path.join(tmpDir, 'package'), installedPkg)
+  assertCleanDeclarations(installedPkg)
 
   // Reuse runtime dependencies from the workspace instead of hitting the registry
   for (const dependency of ['rxjs', 'tslib']) {
@@ -84,6 +101,9 @@ try {
   ], { cwd: scratchDir })
 
   console.log('e2e: OK')
+} catch (error) {
+  console.error(`\n${error instanceof Error ? error.message : String(error)}`)
+  process.exitCode = error instanceof E2EError ? error.exitCode : 1
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true })
 }

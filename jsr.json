@@ -10,7 +10,7 @@
     "jest.config.js",
     "package-lock.json",
     ".nvmrc",
-    "tsdown.config.ts",
+    "tsdown.config.mts",
     "tsconfig*.json",
     "AGENTS.md",
     "CLAUDE.md"

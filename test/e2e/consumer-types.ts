@@ -39,7 +39,17 @@ export type ExportedTypes = [
 export async function consumeFlow(options?: CaminhoOptions): Promise<ValueBag> {
   const fromArr = await fromArray({ items: [1, 2, 3], provides: 'n' }, options)
     .pipe({ fn: (bag: ValueBag) => bag.n * 2, provides: 'double' })
-    .reduce({ fn: (acc: number, bag: ValueBag) => acc + bag.double, seed: 0, provides: 'sum' })
+    .filter({ fn: (bag: ValueBag) => bag.double > 2 })
+    .parallel([
+      { fn: (bag: ValueBag) => `n-${bag.n}`, provides: 'label' },
+      { fn: async (bag: ValueBag) => bag.n % 2 === 0, provides: 'even' },
+    ])
+    .pipe({
+      fn: (bags: ValueBag[]) => bags.map((bag) => bag.double + 1),
+      batch: { maxSize: 2, timeoutMs: 100 },
+      provides: 'inc',
+    })
+    .reduce({ fn: (acc: number, bag: ValueBag) => acc + bag.inc, seed: 0, provides: 'sum' })
     .run()
 
   async function* letters() {
