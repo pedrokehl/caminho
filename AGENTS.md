@@ -74,6 +74,9 @@ find code that breaks one.
   finish, not as they arrived. Anything that correlates two streams must match by item identity,
   never by index or arrival order. `zip` pairs by index and silently corrupts data under variable
   latency.
+- **`bufferTime` runs a permanent timer**: `bufferTime` keeps a timer running for the entire
+  subscription and emits empty buffers. Use `bufferSizeOrTimeout` (`src/operators/helpers/`)
+  instead: timer armed only when non-empty, measured from the first buffered item.
 - **Async generator teardown is deferred**: When RxJS unsubscribes `from(asyncGenerator)`,
   `iterator.return()` is queued: a generator suspended at an internal `await` resumes, keeps
   executing until the next `yield`, and only then finalizes. Side effects placed between an `await`
