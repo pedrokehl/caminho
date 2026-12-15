@@ -22,7 +22,7 @@ small fluent API. Published as `caminho` on npm and `@pedrokehl/caminho` on jsr.
 - `src/types.ts` - public types
 - `src/operators/` - one file per operator, plus `helpers/`
 - `src/utils/` - ValueBag helpers, `PendingDataControl` (backpressure accounting), loggers
-- `test/unit`, `test/integration` - jest suites (ts-jest)
+- `test/unit`, `test/integration`, `test/property` - jest suites (ts-jest, fast-check)
 - `benchmark/` - tinybench micro-benchmarks and end-to-end scripts
 
 ## Development workflow
@@ -44,7 +44,8 @@ find code that breaks one.
   With `maxItemsFlowing` set, at most that many items exist in the flow at once; any operator or
   join logic must hold at most O(maxItemsFlowing) items, not O(total items).
 - **Item integrity**: Values from different items must never be mixed into the same ValueBag.
-  Never join concurrent branches by emission index, because concurrent steps emit in completion
+  `parallel()` tags each bag with a `PARALLEL_ITEM_ID` symbol and joins branch outputs by that id —
+  never join concurrent branches by emission index, because concurrent steps emit in completion
   order. Steps receive a defensive copy of the bag: mutating a bag inside a step must not leak
   into other steps.
 - **Emission order**: Steps emit in **completion order**, not generator order. This is consistent
@@ -82,6 +83,8 @@ find code that breaks one.
   tests for helper branches and integration tests for flow behavior.
 - Timing-sensitive assertions are banned; assert ordering properties and counts, not exact
   interleavings of step logs. Real-clock sleeps in tests should stay in the low milliseconds.
+- Property-based tests live in `test/property/` (`fast-check`, keep `numRuns` around 15 so the suite
+  stays fast).
 - Releasing is automated via `release-please` (`.github/workflows/release-please.yml`, configured in
   `.github/release-please-config.json` and `.github/.release-please-manifest.json`):
   1. Commit messages (and squash-merged PR titles) must follow **Conventional Commits**, which
