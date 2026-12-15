@@ -1,6 +1,6 @@
 import { getAsyncGeneratorFromArray, getAsyncGeneratorFromFn } from './utils/getAsyncGeneratorFromArray'
 import { Caminho } from './Caminho'
-import type { CaminhoOptions, FromEntryResult, InitialCaminho, SeededBag, ValueBag } from './types'
+import type { CaminhoOptions, FromEntryResult, InitialCaminho, InitialKeyBag, SeededBag, ValueBag } from './types'
 
 export type FromGeneratorParams<P extends string = string, V = ValueBag, I = ValueBag> = {
   /**
@@ -57,10 +57,10 @@ export type fromValueParams<P extends string = string, V = ValueBag> = {
 export function fromValue<P extends string, V>(
   fromValueParams: fromValueParams<P, V>,
   caminhoOptions?: CaminhoOptions,
-): InitialCaminho<Record<P, V>> {
+): InitialCaminho<InitialKeyBag<P, V>> {
   const { item, name, provides } = fromValueParams
   const generator = getAsyncGeneratorFromArray([item])
-  return new Caminho<Record<P, V>, unknown>({ fn: generator, name, provides }, caminhoOptions)
+  return new Caminho<InitialKeyBag<P, V>, unknown>({ fn: generator, name, provides }, caminhoOptions)
 }
 
 export type FromArrayParams<P extends string = string, V = ValueBag> = {
@@ -86,10 +86,10 @@ export type FromArrayParams<P extends string = string, V = ValueBag> = {
 export function fromArray<P extends string, V>(
   fromArrayParams: FromArrayParams<P, V>,
   caminhoOptions?: CaminhoOptions,
-): InitialCaminho<Record<P, V>> {
+): InitialCaminho<InitialKeyBag<P, V>> {
   const { name, provides } = fromArrayParams
   const generator = getAsyncGeneratorFromArray(fromArrayParams.items as unknown[])
-  return new Caminho<Record<P, V>, unknown>({ fn: generator, name, provides }, caminhoOptions)
+  return new Caminho<InitialKeyBag<P, V>, unknown>({ fn: generator, name, provides }, caminhoOptions)
 }
 
 export type FromFnParams<P extends string = string, V = ValueBag, I = ValueBag> = {

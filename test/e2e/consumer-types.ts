@@ -44,9 +44,16 @@ export type ExportedTypes = [
   FromFnParams,
 ]
 
-// Guards against TS4094 on exported inferred flows
+// Guards against TS4094/TS4023/TS2411 on exported inferred flows
 export const exportedInitialFlow = fromArray({ items: [1, 2, 3], provides: 'n' })
 export const exportedFlow = exportedInitialFlow.pipe({ fn: (bag) => bag.n * 2, provides: 'double' })
+export const exportedWithInitial = fromArray({ items: [1, 2], provides: 'n' })
+  .withInitialBag<{ factor: number }>()
+  .parallel([{ fn: ({ n, factor }) => n * factor, provides: 'scaled' }])
+  .reduce({ fn: (acc, { scaled }) => acc + scaled, seed: 0, provides: 'sum', keep: ['factor'] })
+const dynamicKey: string = 'dyn'
+export const exportedDynamicKeyFlow = fromArray({ items: [1, 2], provides: dynamicKey })
+  .pipe({ fn: () => 'hi', provides: 'label' })
 
 export async function consumeTypedFlow(options?: CaminhoOptions): Promise<number> {
   const base = fromArray({ items: [1, 2, 3], provides: 'n' }, options)

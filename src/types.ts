@@ -74,18 +74,24 @@ type IsAny<T> = boolean extends (T extends never ? true : false) ? true : false
 type IsUnknown<T> = IsAny<T> extends true ? false : unknown extends T ? true : false
 type Flatten<T> = { [K in keyof T]: T[K] } & {}
 
-// Keep untyped on any, start closed on unknown (0-arg fn), otherwise spread I with P overwriting
+type KeyRecord<P extends string, V> =
+  string extends P ? ValueBag
+  : P extends unknown ? Record<P, V>
+  : never
+
+// Keep untyped on any/wide string, start closed on unknown (0-arg fn), otherwise spread I with P overwriting
 export type SeededBag<I, P extends string, V> =
   IsAny<I> extends true ? ValueBag
-  : IsUnknown<I> extends true ? Record<P, V>
-  : I extends unknown ? Flatten<Omit<I, P> & Record<P, V>>
+  : string extends P ? ValueBag
+  : IsUnknown<I> extends true ? KeyRecord<P, V>
+  : I extends unknown ? (P extends unknown ? Flatten<Omit<I, P> & Record<P, V>> : never)
   : never
 
 // Re-providing overwrites the key's type (matches runtime spread); wide string widens to ValueBag
 export type Provided<Bag, P extends string, V> =
   IsAny<Bag> extends true ? ValueBag
   : string extends P ? ValueBag
-  : Bag extends unknown ? Flatten<Omit<Bag, P> & Record<P, V>>
+  : Bag extends unknown ? (P extends unknown ? Flatten<Omit<Bag, P> & Record<P, V>> : never)
   : never
 
 type StepProvidedValue<S> = S extends { batch: BatchConfig, fn: (...args: never[]) => infer R }
@@ -128,7 +134,10 @@ export type TypedReduceParams<Bag, P extends string, A, K extends ReduceKeepKey<
 
 export type ReducedBag<Bag, P extends string, A, K extends string> =
   IsAny<Bag> extends true ? ValueBag
-  : Flatten<Omit<Pick<Bag, Extract<K, keyof Bag>>, P> & Record<P, A>>
+  : string extends P ? ValueBag
+  : Bag extends unknown
+    ? (P extends unknown ? Flatten<Omit<Pick<Bag, Extract<K, keyof Bag>>, P> & Record<P, A>> : never)
+    : never
 
 export type RunArgs<InitialBag> =
   IsAny<InitialBag> extends true ? [initialBag?: ValueBag]
@@ -175,7 +184,9 @@ export interface InitialCaminho<Bag = ValueBag> extends Caminho<Bag, unknown> {
 }
 
 export type FromEntryResult<I, P extends string, V> =
-  IsUnknown<I> extends true ? InitialCaminho<Record<P, V>> : Caminho<SeededBag<I, P, V>, I>
+  IsUnknown<I> extends true ? InitialCaminho<KeyRecord<P, V>> : Caminho<SeededBag<I, P, V>, I>
+
+export type InitialKeyBag<P extends string, V> = KeyRecord<P, V>
 
 export type PipeGenericParams = PipeParams | BatchParams
 export type PipeGenericParamsProvides = PipeGenericParams & { provides: string }
