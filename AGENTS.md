@@ -74,6 +74,9 @@ find code that breaks one.
   finish, not as they arrived. Anything that correlates two streams must match by item identity,
   never by index or arrival order. `zip` pairs by index and silently corrupts data under variable
   latency.
+- **`bufferTime` runs a permanent timer**: `bufferTime` keeps a timer running for the entire
+  subscription and emits empty buffers. Use `bufferSizeOrTimeout` (`src/operators/helpers/`)
+  instead: timer armed only when non-empty, measured from the first buffered item.
 - **Async generator teardown is deferred**: When RxJS unsubscribes `from(asyncGenerator)`,
   `iterator.return()` is queued: a generator suspended at an internal `await` resumes, keeps
   executing until the next `yield`, and only then finalizes. Side effects placed between an `await`
@@ -101,6 +104,8 @@ find code that breaks one.
      - `feat:` → minor release (*Features*)
      - `feat!:` / `fix!:` or `BREAKING CHANGE:` footer → major release
      - `docs:`, `chore:`, `refactor:`, `test:`, `ci:` → no release (hidden from changelog)
+     - When a squash-merged PR warrants multiple or richer changelog bullets (e.g., perf numbers),
+       use a `BEGIN_COMMIT_OVERRIDE` / `END_COMMIT_OVERRIDE` block in the PR description.
   2. Merging release-triggering commits to `master` automatically opens/updates a Release PR that
      bumps **both** `package.json` and `jsr.json` and updates `CHANGELOG.md`.
   3. Merging the Release PR creates the GitHub Release and tag, then publishes to npm (OIDC trusted
