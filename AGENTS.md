@@ -1,0 +1,87 @@
+# Caminho
+
+Caminho is an npm/jsr library for building efficient data pipelines in JavaScript environments.
+It wraps RxJS to offer concurrency, batching, parallelism, and lossless backpressure behind a
+small fluent API. Published as `caminho` on npm and `@pedrokehl/caminho` on jsr.
+
+## Core concepts
+
+- A flow starts from one of the `from*` entry points (`fromGenerator`, `fromArray`, `fromValue`, `fromFn`)
+  and is defined by chaining steps: `pipe`, `parallel`, `batch` (a pipe option), `filter`, `reduce`.
+- Each item travels through the flow inside a **ValueBag**: an object accumulating the values that
+  steps declare via `provides`. Step functions receive the bag (or an array of bags for batch steps).
+- `run(initialBag?)` executes the flow and resolves when the generator is done and every item has
+  been processed by every step. A single Caminho instance can have multiple concurrent runs.
+- `maxItemsFlowing` caps how many items exist in the flow at once (backpressure). The budget is
+  shared between concurrent runs of the same instance.
+
+## Repository layout
+
+- `src/Caminho.ts` - the class chaining operators and executing runs
+- `src/from.ts` - flow entry points
+- `src/types.ts` - public types
+- `src/operators/` - one file per operator, plus `helpers/`
+- `src/utils/` - ValueBag helpers, `PendingDataControl` (backpressure accounting), loggers
+- `test/unit`, `test/integration` - jest suites (ts-jest)
+- `benchmark/` - end-to-end benchmark scripts
+
+## Development workflow
+
+- `npm test` runs jest with coverage; **coverage thresholds are 100%** on every metric and must stay there.
+- `npm run lint` uses eslint with `complexity: max 4` per function; keep functions small.
+- `npm run build` compiles CJS, ESM, and type declarations into `dist/`.
+- Bug fixes follow TDD: add a failing regression test first, then fix. Commit messages follow
+  Conventional Commits (`fix:`, `feat:`, `perf:`, `chore:`, `test:`, `docs:`).
+
+## Flow engine invariants
+
+Violating any of these is a bug, even if all current tests pass. Add a regression test when you
+find code that breaks one.
+
+- **Streaming, never buffering**: Caminho must never hold the whole generated dataset in memory.
+  With `maxItemsFlowing` set, at most that many items exist in the flow at once; any operator or
+  join logic must hold at most O(maxItemsFlowing) items, not O(total items).
+- **Item integrity**: Values from different items must never be mixed into the same ValueBag.
+  Never join concurrent branches by emission index, because concurrent steps emit in completion
+  order. Steps receive a defensive copy of the bag: mutating a bag inside a step must not leak
+  into other steps.
+- **Emission order**: Steps emit in **completion order**, not generator order. This is consistent
+  across pipe, batch, and parallel, and maximizes throughput. Do not "fix" ordering without an
+  explicit design change.
+- **Per-run isolation**: One Caminho instance supports concurrent `run()` calls. Any mutable state
+  for a run must live inside the `operatorApplierWithRunId` closure, never in the operator's outer
+  closure, which is shared by all runs.
+- **Backpressure accounting (`PendingDataControl`)**: Decrements happen in the final tap of `run()`
+  and in `filter`/`reduce` when they drop items. `run()` destroys the run's bucket in a `finally`.
+  After any run finishes (success or error), `getNumberOfItemsFlowing()` must be 0, and the peak
+  across concurrent runs must never exceed `maxItemsFlowing`.
+- **Public API stability**: `ValueBag` defaults to `any`; untyped flows must keep compiling. Every
+  step function referenced in logs falls back to `fn.name`; keep step wrappers named functions.
+
+## RxJS & async-generator pitfalls
+
+- **`mergeMap` emits in completion order**: `mergeMap` with concurrency emits results as they
+  finish, not as they arrived. Anything that correlates two streams must match by item identity,
+  never by index or arrival order. `zip` pairs by index and silently corrupts data under variable
+  latency.
+- **Async generator teardown is deferred**: When RxJS unsubscribes `from(asyncGenerator)`,
+  `iterator.return()` is queued: a generator suspended at an internal `await` resumes, keeps
+  executing until the next `yield`, and only then finalizes. Side effects placed between an `await`
+  and a `yield` (for example counters) can therefore run for values that are never delivered. Keep
+  generator bodies side-effect free or guard side effects against torn-down runs.
+- **Microtask starvation**: Flows made of immediately-resolving promises form one long microtask
+  chain; `setTimeout`/`setInterval` callbacks do not run until the chain ends. Sample memory from
+  inside the pipeline rather than timers, and avoid timing-sensitive assertions on exact step-log
+  interleavings.
+
+## Testing & releasing
+
+- Coverage thresholds are **100%** for statements, branches, functions, and lines. Prefer unit
+  tests for helper branches and integration tests for flow behavior.
+- Timing-sensitive assertions are banned; assert ordering properties and counts, not exact
+  interleavings of step logs. Real-clock sleeps in tests should stay in the low milliseconds.
+- To release:
+  1. Bump the version in **both** `package.json` and `jsr.json`.
+  2. Update `CHANGELOG.md`, moving entries from Unreleased to the new version.
+  3. Publishing to npm and jsr happens via the `publish-npm.yml` and `publish-jsr.yml` workflows
+     (npm uses trusted publishing; jsr publishes `src/` directly, so `src` must compile standalone).

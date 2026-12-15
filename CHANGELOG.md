@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `LICENSE` file (ISC).
 - `CHANGELOG.md` following Keep a Changelog format.
 - Documentation for `fromArray`, `fromValue`, `fromFn`, error handling, emission order, and shared `maxItemsFlowing` semantics in `README.md`.
-- AI-assistant rules centralized in `.rulesync/rules/`.
+- AI-assistant guidelines in `AGENTS.md` (with `CLAUDE.md` pointer).
 
 ## [1.7.6] - 2025
 
