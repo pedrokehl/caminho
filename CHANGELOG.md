@@ -4,6 +4,23 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0](https://github.com/pedrokehl/caminho/compare/1.7.8...2.0.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* Flows with inferred types now produce closed ValueBag types instead of `any`: accessing undeclared bag properties or passing undeclared keys to `reduce({ keep })` is a compile error, unannotated 1-arg `fromGenerator`/`fromFn` callbacks now infer `unknown` under `--strict`, and flows whose `fromGenerator`/`fromFn` declares a required `initialBag` parameter (or uses `.withInitialBag<T>()`) now require a matching argument in `run(initialBag)`. Annotate the entry-point parameter as `ValueBag` or call `.withInitialBag<ValueBag>()` to opt out and keep a flow untyped. `getNumberOfItemsFlowing()` is now internal and no longer part of the public `Caminho` type.
+* Node ESM consumers now receive native ESM (`dist/index.mjs`) instead of CJS; use named imports (`import { fromArray } from 'caminho'`) instead of default imports. Deep type imports (e.g. `caminho/Caminho`) are no longer supported. Requires Node >= 18 and TypeScript >= 4.7.
+
+### build
+
+* overhaul build, packaging, e2e smoke tests, and CI ([4798158](https://github.com/pedrokehl/caminho/commit/47981587c60e3a88fd57cc70ffe32e26e169153f))
+
+
+### Features
+
+* add compile-time typed ValueBag inference across flow steps ([392443f](https://github.com/pedrokehl/caminho/commit/392443fdb8e3685427b06a30a24f2c88153c2959))
+
 ## [1.7.8](https://github.com/pedrokehl/caminho/compare/1.7.7...1.7.8) (2026-12-15)
 
 
