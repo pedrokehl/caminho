@@ -98,7 +98,6 @@ describe('ValueBag typing', () => {
 
     expectTypeOf(flow.run()).resolves.toEqualTypeOf<{ n: number, double: number, text: string }>()
 
-    // Duplicate provides in parallel follows runtime last-branch-wins rather than intersecting to never
     const overwritten = fromArray({ items: [1, 2], provides: 'n' })
       .parallel([
         { fn: async ({ n }) => n * 2, provides: 'dup' },

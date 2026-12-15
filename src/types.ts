@@ -74,18 +74,14 @@ type IsAny<T> = 0 extends 1 & T ? true : false
 type IsUnknown<T> = IsAny<T> extends true ? false : unknown extends T ? true : false
 type Flatten<T> = { [K in keyof T]: T[K] } & {}
 
-/**
- * Starting bag of a flow: keeps untyped (`ValueBag`) when `I` is `any`, starts closed from
- * `provides` when `I` is `unknown` (0-arg entry point), and distributes over `I` otherwise
- * (`provides` overwrites any conflicting key).
- */
+// Keep untyped on any, start closed on unknown (0-arg fn), otherwise spread I with P overwriting
 export type SeededBag<I, P extends string, V> =
   IsAny<I> extends true ? ValueBag
   : IsUnknown<I> extends true ? Record<P, V>
   : I extends unknown ? Flatten<Omit<I, P> & Record<P, V>>
   : never
 
-/** Providing an existing key replaces its type, matching the runtime overwrite (object spread). */
+// Re-providing overwrites the key's type (matches runtime spread)
 export type Provided<Bag, P extends string, V> =
   IsAny<Bag> extends true ? ValueBag : Flatten<Omit<Bag, P> & Record<P, V>>
 
@@ -93,7 +89,7 @@ type StepProvidedValue<S> = S extends { batch: BatchConfig, fn: (...args: never[
   ? (Awaited<R> extends readonly (infer E)[] ? E : unknown)
   : S extends { fn: (...args: never[]) => infer R } ? Awaited<R> : never
 
-// Fold branches left-to-right so duplicate `provides` keys follow runtime last-branch-wins semantics
+// Left-to-right fold: last branch wins on duplicate keys
 type MergeParallelSteps<Bag, Steps extends readonly unknown[]> =
   Steps extends readonly [infer Head, ...infer Tail]
     ? MergeParallelSteps<

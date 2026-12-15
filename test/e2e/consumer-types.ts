@@ -42,7 +42,7 @@ export type ExportedTypes = [
   FromFnParams,
 ]
 
-// Proves exported flows emit clean declarations without TS4094 on private class fields
+// Guards against TS4094 on exported inferred flows
 export const exportedFlow = fromArray({ items: [1, 2, 3], provides: 'n' })
   .pipe({ fn: (bag) => bag.n * 2, provides: 'double' })
 
@@ -67,7 +67,6 @@ export async function consumeTypedFlow(options?: CaminhoOptions): Promise<number
   const resultTypeIsExact: IsExactly<typeof result, { label: string, sum: number }> = true
   void resultTypeIsExact
 
-  // Compile-only negative checks against published declarations
   void (() => {
     base.reduce({
       fn: (acc, bag) => acc + bag.inc,
