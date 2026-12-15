@@ -18,6 +18,8 @@ import type {
   TypedReduceParams,
   ReducedBag,
   RunArgs,
+  WithInitialBag,
+  MergedInitialBag,
 } from './types'
 import type { FromGeneratorParams } from './from'
 
@@ -60,6 +62,10 @@ export class Caminho<Bag = ValueBag, InitialBag = ValueBag> implements CaminhoIn
 
   public getNumberOfItemsFlowing(): number | undefined {
     return this.pendingDataControl?.size
+  }
+
+  public withInitialBag<I>(): CaminhoInterface<WithInitialBag<Bag, I>, MergedInitialBag<InitialBag, I>> {
+    return this as unknown as CaminhoInterface<WithInitialBag<Bag, I>, MergedInitialBag<InitialBag, I>>
   }
 
   public pipe<P extends string, V>(

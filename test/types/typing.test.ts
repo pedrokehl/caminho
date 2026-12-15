@@ -328,6 +328,41 @@ describe('ValueBag typing', () => {
     expect(result.initial).toBe(true)
   })
 
+  test('withInitialBag types initialBag for fromArray, fromValue, and 0-arg generators', async () => {
+    const arrayFlow = fromArray({ items: [1, 2, 3], provides: 'n' })
+      .withInitialBag<{ factor: number, n: string }>()
+      .pipe({ fn: ({ n, factor }) => n * factor, provides: 'scaled' })
+      .reduce({ fn: (acc, { scaled }) => acc + scaled, seed: 0, provides: 'total', keep: ['factor'] })
+
+    expectTypeOf(arrayFlow.run({ factor: 10, n: 'ignored' }))
+      .resolves.toEqualTypeOf<{ factor: number, total: number }>()
+
+    const valueFlow = fromValue({ item: 'WBA123', provides: 'vin' })
+      .withInitialBag<{ tenantId: string }>()
+      .pipe({ fn: ({ vin, tenantId }) => `${tenantId}:${vin}`, provides: 'key' })
+
+    expectTypeOf(valueFlow.run({ tenantId: 'acme' }))
+      .resolves.toEqualTypeOf<{ tenantId: string, vin: string, key: string }>()
+
+    const untypedArrayFlow = fromArray({ items: [1, 2], provides: 'n' })
+      .withInitialBag<ValueBag>()
+      .pipe({ fn: (bag) => bag.n + bag.extra, provides: 'sum' })
+    expectTypeOf(untypedArrayFlow.run()).resolves.toEqualTypeOf<ValueBag>()
+
+    void (() => {
+      // @ts-expect-error initialBag is required after withInitialBag
+      arrayFlow.run()
+      // @ts-expect-error factor must be a number
+      arrayFlow.run({ factor: 'bad', n: 'x' })
+      // @ts-expect-error tenantId is required after withInitialBag
+      valueFlow.run()
+    })
+
+    expect(await arrayFlow.run({ factor: 10, n: 'ignored' })).toEqual({ factor: 10, total: 60 })
+    expect(await valueFlow.run({ tenantId: 'acme' })).toEqual({ tenantId: 'acme', vin: 'WBA123', key: 'acme:WBA123' })
+    expect(await untypedArrayFlow.run({ extra: 5 })).toEqual({ extra: 5, n: 2, sum: 7 })
+  })
+
   test('runtime behavior matches the declared types', async () => {
     const result = await fromArray({ items: [1, 2, 3], provides: 'n' })
       .pipe({ fn: ({ n }) => n * 10, provides: 'tens' })

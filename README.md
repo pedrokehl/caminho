@@ -226,6 +226,16 @@ const flow = fromGenerator({ fn: generateCars, provides: 'carId' })
 await flow.run({ manufacturer: 'subaru' })        // required & type-checked
 ```
 
+For `fromArray`, `fromValue`, or 0-arg generators where `initialBag` is only read in later steps, chain `.withInitialBag<T>()` right after the entry point (or `.withInitialBag<ValueBag>()` to keep the flow untyped):
+
+```typescript
+const flow = fromArray({ items: [1, 2, 3], provides: 'n' })
+  .withInitialBag<{ factor: number }>()
+  .pipe({ fn: ({ n, factor }) => n * factor, provides: 'scaled' })
+
+await flow.run({ factor: 10 })                    // required & type-checked
+```
+
 Annotating optional properties (`initialBag: { manufacturer?: string }`) keeps `run()` optional while still checking any passed argument (at runtime `run()` always passes `{ ...initialBag }`, i.e. `{}` when omitted); annotating the parameter as `ValueBag` keeps the whole flow untyped.
 
 Note: steps receive a copy of the ValueBag, mutating it inside a step does not affect other steps, use `provides` to add values to the bag. When using a batched step inside `parallel([...])`, either annotate the callback parameter (`(bags: ...) => ...`) or pass a `const batch = { ... }` variable so TypeScript narrows the batched branch.

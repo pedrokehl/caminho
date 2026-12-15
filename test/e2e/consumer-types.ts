@@ -94,12 +94,24 @@ export async function consumeInitialBagFlow(): Promise<{ manufacturer: string, c
   const untypedFlow: Caminho = fromValue({ item: 1, provides: 'v' })
   await untypedFlow.pipe(dynamicStep).run()
 
+  const fromArrWithInitial = fromArray({ items: [1, 2], provides: 'n' })
+    .withInitialBag<{ factor: number }>()
+    .pipe({ fn: ({ n, factor }) => n * factor, provides: 'scaled' })
+    .reduce({ fn: (acc, { scaled }) => acc + scaled, seed: 0, provides: 'sum', keep: ['factor'] })
+
   void (() => {
     // @ts-expect-error initialBag is required by fromGenerator
     genFlow.run()
     // @ts-expect-error initialBag is required by fromFn
     fnFlow.run()
+    // @ts-expect-error initialBag is required by withInitialBag
+    fromArrWithInitial.run()
   })
+
+  const arrInitialResult = await fromArrWithInitial.run({ factor: 3 })
+  const arrInitialExact: IsExactly<typeof arrInitialResult, { factor: number, sum: number }> = true
+  void arrInitialExact
+  void arrInitialResult
 
   const fromGen = await genFlow.run({ manufacturer: 'subaru' })
   const fromFnResult = await fnFlow.run({ manufacturer: 'honda' })

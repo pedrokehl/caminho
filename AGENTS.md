@@ -72,7 +72,8 @@ find code that breaks one.
   stay untyped (`SeededBag` preserves `ValueBag` when `I` is `any`). Typed bags are closed:
   `provides` overwrites existing keys via `Omit<Bag, P>`, `reduce({ keep })` constrains keys to
   `keyof Bag` on closed bags, and `Caminho<Bag, InitialBag>` enforces `run(initialBag)` whenever
-  `fromGenerator`/`fromFn` declares a required `initialBag` parameter. Entry points return the
+  `fromGenerator`/`fromFn` declares a required `initialBag` parameter or `.withInitialBag<T>()` is
+  used on `fromArray`/`fromValue`/0-arg flows. Entry points return the
   exported `Caminho` interface (never the unexported class with `private` fields) so downstream
   `declaration: true` builds don't hit `TS4094`. Every step function referenced in logs falls back
   to `fn.name`; keep step wrappers named functions.

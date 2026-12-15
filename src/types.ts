@@ -129,8 +129,27 @@ export type RunArgs<InitialBag> =
   : Record<never, never> extends InitialBag ? [initialBag?: InitialBag]
   : [initialBag: InitialBag]
 
+// Existing bag keys win over initialBag on collision (matches runtime { ...initialBag, [provides]: value })
+export type WithInitialBag<Bag, I> =
+  IsAny<Bag> extends true ? ValueBag
+  : IsAny<I> extends true ? ValueBag
+  : I extends unknown ? Flatten<Omit<I, keyof Bag> & Bag>
+  : never
+
+export type MergedInitialBag<Current, Next> =
+  IsAny<Next> extends true ? ValueBag
+  : IsAny<Current> extends true ? Next
+  : IsUnknown<Current> extends true ? Next
+  : Current extends unknown ? (Next extends unknown ? Flatten<Omit<Current, keyof Next> & Next> : never)
+  : never
+
 export interface Caminho<Bag = ValueBag, InitialBag = ValueBag> {
   getNumberOfItemsFlowing(): number | undefined
+  /**
+  * Declares the `initialBag` type passed to `run()`, adding its properties to the bag
+  * and type-checking `run(initialBag)`. Call right after a `from*` entry point.
+  */
+  withInitialBag<I>(): Caminho<WithInitialBag<Bag, I>, MergedInitialBag<InitialBag, I>>
   pipe<P extends string, V>(pipeParams: BatchParamsProvides<Bag, P, V>): Caminho<Provided<Bag, P, V>, InitialBag>
   pipe(pipeParams: BatchParamsNoProvides<Bag>): Caminho<Bag, InitialBag>
   pipe<P extends string, V>(
