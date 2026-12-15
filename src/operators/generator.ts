@@ -28,11 +28,6 @@ export function wrapGenerator(generatorParams: FromGeneratorParams, loggers: Log
   }
 }
 
-/**
- * Each item acquires a slot before it is produced, so the source never runs ahead of capacity.
- * If the run is torn down while waiting, acquireSlot resolves false so the inner generator is
- * still closed and its `finally` cleanup runs.
- */
 export function wrapGeneratorWithBackPressure(
   generatorParams: FromGeneratorParams,
   maxItemsFlowing: number,
@@ -43,6 +38,8 @@ export function wrapGeneratorWithBackPressure(
   return async function* wrappedGeneratorWithBackPressure(initialBag: ValueBag, runId: string) {
     const iterator = wrappedGenerator({ ...initialBag })
     try {
+      // Acquire before pulling so the source never runs ahead of capacity;
+      // resolves false on teardown so finally still closes the inner generator.
       while (await pendingDataControl.acquireSlot(runId, maxItemsFlowing)) {
         const next = await iterator.next()
         if (next.done) {

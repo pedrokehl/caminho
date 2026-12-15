@@ -38,7 +38,6 @@ describe('PendingDataControl', () => {
     pendingDataControl.decrement('b')
     expect(pendingDataControl.size).toEqual(0)
 
-    // bucket 'b' holds -1, destroying it must add 1 back instead of NaN
     pendingDataControl.destroyBucket('b')
     expect(pendingDataControl.size).toEqual(1)
 
@@ -50,7 +49,6 @@ describe('PendingDataControl', () => {
     const pendingDataControl = new PendingDataControlInMemory()
     pendingDataControl.increment('a')
 
-    // e.g. a run whose generator yielded nothing still destroys its bucket on teardown
     pendingDataControl.destroyBucket('never-used')
     expect(pendingDataControl.size).toEqual(1)
   })
@@ -76,7 +74,6 @@ describe('PendingDataControl', () => {
     pendingDataControl.decrement('a')
     await waiting
     expect(admitted).toHaveBeenCalledWith(true)
-    // the freed slot is consumed by the admission, size is back at the limit
     expect(pendingDataControl.size).toEqual(2)
   })
 
@@ -111,7 +108,6 @@ describe('PendingDataControl', () => {
     pendingDataControl.destroyBucket('a')
     await Promise.all([doomedWaiting, healthyWaiting])
 
-    // the doomed waiter settles (so a suspended generator can clean up) but acquires nothing
     expect(admittedDoomed).toHaveBeenCalledWith(false)
     expect(admittedHealthy).toHaveBeenCalledWith(true)
     expect(pendingDataControl.size).toEqual(2)
@@ -128,7 +124,6 @@ describe('PendingDataControl', () => {
     pendingDataControl.destroyBucket('b')
     expect(pendingDataControl.size).toEqual(0)
 
-    // releasing after teardown must be a no-op so size never underflows below 0
     pendingDataControl.releaseSlot('b')
     expect(pendingDataControl.size).toEqual(0)
   })

@@ -89,23 +89,27 @@ describe('Error Handling', () => {
   })
 
   test('Should not underflow items flowing if generator finishes after a downstream error', async () => {
+    let markTrailingFetchStarted!: () => void
+    const trailingFetchStarted = new Promise<void>((resolve) => { markTrailingFetchStarted = resolve })
     let resolveTrailingFetch!: () => void
+
     async function* generator() {
       yield 1
+      markTrailingFetchStarted()
       await new Promise<void>((resolve) => { resolveTrailingFetch = resolve })
     }
 
     const caminho = fromGenerator({ fn: generator, provides: 'number' }, { maxItemsFlowing: 2 })
       .pipe({
         fn: async () => {
-          await sleep(5)
+          await trailingFetchStarted
           throw new Error('Downstream error')
         },
       })
 
     await expect(caminho.run()).rejects.toMatchObject({ message: 'Downstream error' })
     resolveTrailingFetch()
-    await sleep(5)
+    await new Promise((resolve) => { setImmediate(resolve) })
     expect(caminho.getNumberOfItemsFlowing()).toBe(0)
   })
 

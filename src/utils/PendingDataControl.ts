@@ -29,8 +29,7 @@ export class PendingDataControlInMemory implements PendingDataControl {
     const inBucket = this.buckets.get(bucketId) ?? 0
     this.size -= inBucket
     this.buckets.delete(bucketId)
-    // the bucket's own waiters belong to a run being torn down, they must never admit an item,
-    // but they must settle (acquired: false) so a suspended generator can resume and clean up
+    // Settle torn-down waiters as false so suspended generators can close cleanly.
     const canceled = this.waiters.filter((waiter) => waiter.bucketId === bucketId)
     this.waiters = this.waiters.filter((waiter) => waiter.bucketId !== bucketId)
     canceled.forEach((waiter) => waiter.resolve(false))
@@ -47,10 +46,6 @@ export class PendingDataControlInMemory implements PendingDataControl {
     })
   }
 
-  /**
-   * Admission is atomic: the slot is counted synchronously before the waiter resolves,
-   * so freeing one slot can never admit more than one waiting item.
-   */
   private admitWaiters(): void {
     while (this.waiters.length > 0 && this.size < this.waiters[0].limit) {
       const waiter = this.waiters.shift() as Waiter
@@ -64,14 +59,7 @@ export type PendingDataControl = {
   size: number
   increment: (bucketId: string, value?: number) => void
   decrement: (bucketId: string, value?: number) => void
-  /**
-   * Releases an unused slot only if the bucket is still active (i.e. not already torn down).
-   */
   releaseSlot: (bucketId: string) => void
   destroyBucket: (bucketId: string) => void
-  /**
-   * Counts one item into the bucket once size is below the limit (immediately, or FIFO when a
-   * slot frees up). Resolves false instead if the bucket was destroyed while waiting.
-   */
   acquireSlot: (bucketId: string, limit: number) => Promise<boolean>
 }
