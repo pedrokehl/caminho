@@ -38,7 +38,7 @@ export function pipe(params: PipeParams, loggers: Loggers): OperatorApplier {
       throw err
     }
   }
-  return mergeMap(wrappedStep, params?.maxConcurrency)
+  return mergeMap(wrappedStep, params.maxConcurrency)
 }
 
 export function valueBagGetterNoProvides() {
