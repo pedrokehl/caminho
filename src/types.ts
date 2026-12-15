@@ -153,7 +153,6 @@ export type WithInitialBag<Bag, I> =
   : never
 
 export interface Caminho<Bag = ValueBag, InitialBag = ValueBag> {
-  getNumberOfItemsFlowing(): number | undefined
   pipe<P extends string, V>(pipeParams: BatchParamsProvides<Bag, P, V>): Caminho<Provided<Bag, P, V>, InitialBag>
   pipe(pipeParams: BatchParamsNoProvides<Bag>): Caminho<Bag, InitialBag>
   pipe<P extends string, V>(

@@ -59,6 +59,7 @@ export class Caminho<Bag = ValueBag, InitialBag = ValueBag> implements CaminhoIn
     this.generator = this.getGenerator(generatorParams)
   }
 
+  /** @internal */
   public getNumberOfItemsFlowing(): number | undefined {
     return this.pendingDataControl?.size
   }

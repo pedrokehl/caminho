@@ -1,5 +1,6 @@
 import { fromFn, fromGenerator, fromValue } from '../../src'
 import { sleep } from '../mocks/sleep'
+import { getNumberOfItemsFlowing } from '../mocks/caminhoInternals'
 import { getNumberedArray } from '../mocks/array.mock'
 import { getMockedGenerator, getThrowingGenerator } from '../mocks/generator.mock'
 
@@ -65,7 +66,7 @@ describe('Error Handling', () => {
       .pipe({ fn: operator })
 
     await expect(caminho.run()).rejects.toMatchObject({ message: 'Operator error' })
-    expect(caminho.getNumberOfItemsFlowing()).toBe(0)
+    expect(getNumberOfItemsFlowing(caminho)).toBe(0)
   })
 
   test('Should run the generator cleanup when an error happens while waiting for capacity', async () => {
@@ -110,7 +111,7 @@ describe('Error Handling', () => {
     await expect(caminho.run()).rejects.toMatchObject({ message: 'Downstream error' })
     resolveTrailingFetch()
     await new Promise((resolve) => { setImmediate(resolve) })
-    expect(caminho.getNumberOfItemsFlowing()).toBe(0)
+    expect(getNumberOfItemsFlowing(caminho)).toBe(0)
   })
 
   test('Should pass "fromFn" error to run call stack', async () => {
@@ -138,6 +139,6 @@ describe('Error Handling', () => {
       .pipe({ fn: operator })
 
     await expect(caminho.run()).rejects.toMatchObject({ message: 'Operator error' })
-    expect(caminho.getNumberOfItemsFlowing()).toBe(0)
+    expect(getNumberOfItemsFlowing(caminho)).toBe(0)
   })
 })
