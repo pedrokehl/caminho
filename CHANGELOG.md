@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.7](https://github.com/pedrokehl/caminho/compare/1.7.6...1.7.7) (2026-12-15)
+
+
+### Bug Fixes
+
+* enforce atomic promise-based backpressure and close generators on teardown ([#69](https://github.com/pedrokehl/caminho/issues/69)) ([ed4ebd6](https://github.com/pedrokehl/caminho/commit/ed4ebd60f8acab570c4ba89011c57b044483277c))
+* make filter() interface name optional and replace deprecated substr ([#70](https://github.com/pedrokehl/caminho/issues/70)) ([8b289b0](https://github.com/pedrokehl/caminho/commit/8b289b0aecd79c307d6360134a4525c5c702293b))
+* prevent parallel() from mixing values across items when branches emit out of order ([#65](https://github.com/pedrokehl/caminho/issues/65)) ([2dc7f5f](https://github.com/pedrokehl/caminho/commit/2dc7f5f2136b5ed909bb222e5f7d39bb9f15d8b0))
+* prevent reduce() keep values from leaking between concurrent runs ([#68](https://github.com/pedrokehl/caminho/issues/68)) ([50785f2](https://github.com/pedrokehl/caminho/commit/50785f2455c9e35dbb2ddead7140a70c44d6fedd))
+
 ## [1.7.6] - 2026-08-20
 
 ### Changed
