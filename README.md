@@ -1,7 +1,7 @@
-[![Build Status](https://github.com/pedrokehl/caminho/workflows/Build/badge.svg)](https://github.com/pedrokehl/caminho/actions/workflows/build.yml)
-[![Build Status](https://github.com/pedrokehl/caminho/workflows/Lint/badge.svg)](https://github.com/pedrokehl/caminho/actions/workflows/lint.yml)
-[![Build Status](https://github.com/pedrokehl/caminho/workflows/Test/badge.svg)](https://github.com/pedrokehl/caminho/actions/workflows/test.yml)
-[![Build Status](https://github.com/pedrokehl/caminho/workflows/Audit/badge.svg)](https://github.com/pedrokehl/caminho/actions/workflows/audit.yml)  
+[![Build](https://github.com/pedrokehl/caminho/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/pedrokehl/caminho/actions/workflows/build.yml)
+[![Lint](https://github.com/pedrokehl/caminho/actions/workflows/lint.yml/badge.svg?branch=master)](https://github.com/pedrokehl/caminho/actions/workflows/lint.yml)
+[![Test](https://github.com/pedrokehl/caminho/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/pedrokehl/caminho/actions/workflows/test.yml)
+[![Audit](https://github.com/pedrokehl/caminho/actions/workflows/audit.yml/badge.svg?branch=master)](https://github.com/pedrokehl/caminho/actions/workflows/audit.yml)  
 **100%** Test Coverage.
 
 # Caminho
