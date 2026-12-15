@@ -23,11 +23,13 @@ jobs:
       - name: Run benchmarks
         run: BENCHMARK_OUTPUT=benchmark-results.json npm run benchmark:micro
       - name: Restore benchmark baseline
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ./benchmark-cache
           key: benchmark-baseline-${{ github.event.pull_request.base.sha || github.sha }}
           restore-keys: benchmark-baseline-
+      - name: Ensure benchmark cache directory exists
+        run: mkdir -p ./benchmark-cache
       - name: Compare against baseline
         uses: benchmark-action/github-action-benchmark@v1
         with:
@@ -42,7 +44,7 @@ jobs:
           summary-always: true
       - name: Save benchmark baseline
         if: github.event_name == 'push'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ./benchmark-cache
           key: benchmark-baseline-${{ github.sha }}
