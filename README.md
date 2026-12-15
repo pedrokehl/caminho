@@ -299,3 +299,16 @@ npm test
 or
 npm run test:watch
 ```
+
+#### Commits & Releases
+This repository uses [Conventional Commits](https://www.conventionalcommits.org/) with `release-please` to automate `CHANGELOG.md`, version bumps (`package.json` and `jsr.json`), GitHub Releases, and publishing to npm and JSR. Because PRs are squash-merged, **PR titles** must also follow Conventional Commits:
+
+| Commit prefix | Version bump | Changelog section |
+|---|---|---|
+| `fix:` | Patch (`x.y.Z`) | Bug Fixes |
+| `perf:` | Patch (`x.y.Z`) | Performance Improvements |
+| `feat:` | Minor (`x.Y.0`) | Features |
+| `feat!:` / `fix!:` / `BREAKING CHANGE:` | Major (`X.0.0`) | Breaking Changes |
+| `docs:`, `chore:`, `refactor:`, `test:`, `ci:` | None | Hidden |
+
+Merging release-triggering commits to `master` automatically opens or updates a Release PR; merging that Release PR tags, releases, and publishes to npm and JSR.
