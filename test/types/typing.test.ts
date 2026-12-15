@@ -328,7 +328,7 @@ describe('ValueBag typing', () => {
     expect(result.initial).toBe(true)
   })
 
-  test('withInitialBag types initialBag for fromArray, fromValue, and 0-arg generators', async () => {
+  test('withInitialBag types initialBag for all from* entry points and only before operators', async () => {
     const arrayFlow = fromArray({ items: [1, 2, 3], provides: 'n' })
       .withInitialBag<{ factor: number, n: string }>()
       .pipe({ fn: ({ n, factor }) => n * factor, provides: 'scaled' })
@@ -344,6 +344,19 @@ describe('ValueBag typing', () => {
     expectTypeOf(valueFlow.run({ tenantId: 'acme' }))
       .resolves.toEqualTypeOf<{ tenantId: string, vin: string, key: string }>()
 
+    async function* generate() {
+      yield 2
+    }
+    const genFlow = fromGenerator({ fn: generate, provides: 'n' })
+      .withInitialBag<{ factor: number }>()
+      .pipe({ fn: ({ n, factor }) => n * factor, provides: 'scaled' })
+    expectTypeOf(genFlow.run({ factor: 3 })).resolves.toEqualTypeOf<{ factor: number, n: number, scaled: number }>()
+
+    const fnFlow = fromFn({ fn: () => 5, provides: 'n' })
+      .withInitialBag<{ factor: number }>()
+      .pipe({ fn: ({ n, factor }) => n * factor, provides: 'scaled' })
+    expectTypeOf(fnFlow.run({ factor: 4 })).resolves.toEqualTypeOf<{ factor: number, n: number, scaled: number }>()
+
     const untypedArrayFlow = fromArray({ items: [1, 2], provides: 'n' })
       .withInitialBag<ValueBag>()
       .pipe({ fn: (bag) => bag.n + bag.extra, provides: 'sum' })
@@ -356,10 +369,24 @@ describe('ValueBag typing', () => {
       arrayFlow.run({ factor: 'bad', n: 'x' })
       // @ts-expect-error tenantId is required after withInitialBag
       valueFlow.run()
+      // @ts-expect-error withInitialBag cannot be called twice
+      fromArray({ items: [1], provides: 'n' }).withInitialBag<{ a: number }>().withInitialBag<{ b: string }>()
+      // @ts-expect-error withInitialBag is not available after pipe()
+      fromArray({ items: [1], provides: 'n' }).pipe({ fn: () => {} }).withInitialBag<{ a: number }>()
+      // @ts-expect-error withInitialBag is not available after filter()
+      fromArray({ items: [1], provides: 'n' }).filter({ fn: () => true }).withInitialBag<{ a: number }>()
+      // @ts-expect-error withInitialBag is not available after parallel()
+      fromArray({ items: [1], provides: 'n' }).parallel([]).withInitialBag<{ a: number }>()
+      fromArray({ items: [1], provides: 'n' })
+        .reduce({ fn: (a) => a, seed: 0, provides: 's' })
+        // @ts-expect-error withInitialBag is not available after reduce()
+        .withInitialBag<{ a: number }>()
     })
 
     expect(await arrayFlow.run({ factor: 10, n: 'ignored' })).toEqual({ factor: 10, total: 60 })
     expect(await valueFlow.run({ tenantId: 'acme' })).toEqual({ tenantId: 'acme', vin: 'WBA123', key: 'acme:WBA123' })
+    expect(await genFlow.run({ factor: 3 })).toEqual({ factor: 3, n: 2, scaled: 6 })
+    expect(await fnFlow.run({ factor: 4 })).toEqual({ factor: 4, n: 5, scaled: 20 })
     expect(await untypedArrayFlow.run({ extra: 5 })).toEqual({ extra: 5, n: 2, sum: 7 })
   })
 

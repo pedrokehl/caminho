@@ -6,6 +6,7 @@ import type {
   CaminhoOptions,
   Loggers,
   Caminho as CaminhoInterface,
+  InitialCaminho,
   PipeParamsProvides,
   PipeParamsNoProvides,
   BatchParamsProvides,
@@ -44,7 +45,7 @@ import { generateId } from './utils/generateId'
 
 type Generator = (initialBag: ValueBag, runId: string) => AsyncGenerator<ValueBag>
 
-export class Caminho<Bag = ValueBag, InitialBag = ValueBag> implements CaminhoInterface<Bag, InitialBag> {
+export class Caminho<Bag = ValueBag, InitialBag = ValueBag> implements InitialCaminho<Bag, InitialBag> {
   private generator: Generator
   private operators: OperatorApplierWithRunId[] = []
   private pendingDataControl?: PendingDataControl

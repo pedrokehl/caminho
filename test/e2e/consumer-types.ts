@@ -6,6 +6,7 @@ import {
   type BatchConfig,
   type Caminho,
   type CaminhoOptions,
+  type InitialCaminho,
   type ParallelStep,
   type ValueBag,
   type PipeParams,
@@ -27,6 +28,7 @@ export type ExportedTypes = [
   BatchConfig,
   Caminho,
   CaminhoOptions,
+  InitialCaminho,
   ParallelStep<{ n: number }>,
   ValueBag,
   PipeParams,
@@ -43,8 +45,8 @@ export type ExportedTypes = [
 ]
 
 // Guards against TS4094 on exported inferred flows
-export const exportedFlow = fromArray({ items: [1, 2, 3], provides: 'n' })
-  .pipe({ fn: (bag) => bag.n * 2, provides: 'double' })
+export const exportedInitialFlow = fromArray({ items: [1, 2, 3], provides: 'n' })
+export const exportedFlow = exportedInitialFlow.pipe({ fn: (bag) => bag.n * 2, provides: 'double' })
 
 export async function consumeTypedFlow(options?: CaminhoOptions): Promise<number> {
   const base = fromArray({ items: [1, 2, 3], provides: 'n' }, options)
@@ -106,6 +108,8 @@ export async function consumeInitialBagFlow(): Promise<{ manufacturer: string, c
     fnFlow.run()
     // @ts-expect-error initialBag is required by withInitialBag
     fromArrWithInitial.run()
+    // @ts-expect-error withInitialBag is only available right after from*
+    exportedFlow.withInitialBag<{ factor: number }>()
   })
 
   const arrInitialResult = await fromArrWithInitial.run({ factor: 3 })

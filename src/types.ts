@@ -145,11 +145,6 @@ export type MergedInitialBag<Current, Next> =
 
 export interface Caminho<Bag = ValueBag, InitialBag = ValueBag> {
   getNumberOfItemsFlowing(): number | undefined
-  /**
-  * Declares the `initialBag` type passed to `run()`, adding its properties to the bag
-  * and type-checking `run(initialBag)`. Call right after a `from*` entry point.
-  */
-  withInitialBag<I>(): Caminho<WithInitialBag<Bag, I>, MergedInitialBag<InitialBag, I>>
   pipe<P extends string, V>(pipeParams: BatchParamsProvides<Bag, P, V>): Caminho<Provided<Bag, P, V>, InitialBag>
   pipe(pipeParams: BatchParamsNoProvides<Bag>): Caminho<Bag, InitialBag>
   pipe<P extends string, V>(
@@ -169,6 +164,14 @@ export interface Caminho<Bag = ValueBag, InitialBag = ValueBag> {
     reduceParams: TypedReduceParams<Bag, P, A, K>,
   ): Caminho<ReducedBag<Bag, P, A, K>, InitialBag>
   run(...args: RunArgs<InitialBag>): Promise<Bag>
+}
+
+export interface InitialCaminho<Bag = ValueBag, InitialBag = ValueBag> extends Caminho<Bag, InitialBag> {
+  /**
+  * Declares the `initialBag` type passed to `run()`, adding its properties to the bag
+  * and type-checking `run(initialBag)`.
+  */
+  withInitialBag<I>(): Caminho<WithInitialBag<Bag, I>, MergedInitialBag<InitialBag, I>>
 }
 
 export type PipeGenericParams = PipeParams | BatchParams
