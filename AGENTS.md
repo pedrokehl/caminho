@@ -104,6 +104,8 @@ find code that breaks one.
      - `feat:` → minor release (*Features*)
      - `feat!:` / `fix!:` or `BREAKING CHANGE:` footer → major release
      - `docs:`, `chore:`, `refactor:`, `test:`, `ci:` → no release (hidden from changelog)
+     - When a squash-merged PR warrants multiple or richer changelog bullets (e.g., perf numbers),
+       use a `BEGIN_COMMIT_OVERRIDE` / `END_COMMIT_OVERRIDE` block in the PR description.
   2. Merging release-triggering commits to `master` automatically opens/updates a Release PR that
      bumps **both** `package.json` and `jsr.json` and updates `CHANGELOG.md`.
   3. Merging the Release PR creates the GitHub Release and tag, then publishes to npm (OIDC trusted
