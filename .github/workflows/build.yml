@@ -16,6 +16,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
+      - name: Check package exports and types with attw
+        run: npx --yes @arethetypeswrong/cli --pack .
       - uses: actions/upload-artifact@v7
         with:
           name: dist
