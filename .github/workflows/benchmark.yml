@@ -28,7 +28,7 @@ jobs:
           else
             npm --prefix ../base ci
           fi
-      - name: Run interleaved benchmarks (3 rounds: base vs PR)
+      - name: Run interleaved benchmarks (3 rounds)
         env:
           NODE_OPTIONS: --expose-gc
         run: |
