@@ -95,7 +95,7 @@ try {
   console.log('e2e: type-checking nodenext consumers (.mts and .cts)')
   const tscBin = path.join(repoRoot, 'node_modules', '.bin', 'tsc')
   run(tscBin, [
-    '--noEmit', '--strict',
+    '--declaration', '--emitDeclarationOnly', '--strict',
     '--module', 'nodenext', '--moduleResolution', 'nodenext',
     'consumer-types.mts', 'consumer-types.cts',
   ], { cwd: scratchDir })

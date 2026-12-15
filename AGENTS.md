@@ -22,7 +22,7 @@ small fluent API. Published as `caminho` on npm and `@pedrokehl/caminho` on jsr.
 - `src/types.ts` - public types
 - `src/operators/` - one file per operator, plus `helpers/`
 - `src/utils/` - ValueBag helpers, `PendingDataControl` (backpressure accounting), loggers
-- `test/unit`, `test/integration`, `test/property` - jest suites (ts-jest, fast-check)
+- `test/unit`, `test/integration`, `test/property`, `test/types` - jest suites (ts-jest, fast-check, expect-type)
 - `test/e2e` - packs the npm tarball and verifies CJS, ESM, and `nodenext` TypeScript consumers
 - `benchmark/` - tinybench micro-benchmarks and end-to-end scripts
 
@@ -68,8 +68,15 @@ find code that breaks one.
   handing freed capacity to other runs. After any run finishes (success or error),
   `getNumberOfItemsFlowing()` must be 0, and the peak across concurrent runs must never exceed
   `maxItemsFlowing`.
-- **Public API stability**: `ValueBag` defaults to `any`; untyped flows must keep compiling. Every
-  step function referenced in logs falls back to `fn.name`; keep step wrappers named functions.
+- **Public API & typing invariants**: `ValueBag` defaults to `any` so explicitly untyped flows
+  stay untyped (`SeededBag` preserves `ValueBag` when `I` is `any`). Typed bags are closed:
+  `provides` overwrites existing keys via `Omit<Bag, P>`, `reduce({ keep })` constrains keys to
+  `keyof Bag` on closed bags, and `Caminho<Bag, InitialBag>` enforces `run(initialBag)` whenever
+  `fromGenerator`/`fromFn` declares a required `initialBag` parameter or `.withInitialBag<T>()` is
+  used on `fromArray`/`fromValue`/0-arg flows. Entry points return the exported `InitialCaminho` /
+  `Caminho` interfaces (never the unexported class with `private` fields) so downstream
+  `declaration: true` builds don't hit `TS4094`. Every step function referenced in logs falls back
+  to `fn.name`; keep step wrappers named functions.
 
 ## RxJS & async-generator pitfalls
 

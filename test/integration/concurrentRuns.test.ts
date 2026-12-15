@@ -1,5 +1,6 @@
 import { fromGenerator, type ValueBag } from '../../src'
 import { sleep } from '../mocks/sleep'
+import { getNumberOfItemsFlowing } from '../mocks/caminhoInternals'
 
 describe('Concurrent runs of the same Caminho instance', () => {
   test('Should share the maxItemsFlowing budget and still complete both runs', async () => {
@@ -20,7 +21,7 @@ describe('Concurrent runs of the same Caminho instance', () => {
 
     expect(first).toEqual({ count: 10 })
     expect(second).toEqual({ count: 10 })
-    expect(caminho.getNumberOfItemsFlowing()).toBe(0)
+    expect(getNumberOfItemsFlowing(caminho)).toBe(0)
   })
 
   test('Should never let concurrent runs push the item count above maxItemsFlowing', async () => {
@@ -32,7 +33,7 @@ describe('Concurrent runs of the same Caminho instance', () => {
 
     let peak = 0
     function samplePeak() {
-      peak = Math.max(peak, caminho.getNumberOfItemsFlowing() as number)
+      peak = Math.max(peak, getNumberOfItemsFlowing(caminho) as number)
     }
 
     const caminho = fromGenerator({ fn: generator, provides: 'item' }, { maxItemsFlowing: 3 })
@@ -49,7 +50,7 @@ describe('Concurrent runs of the same Caminho instance', () => {
 
     expect(results).toEqual([{ count: 8 }, { count: 8 }, { count: 8 }])
     expect(peak).toBeLessThanOrEqual(3)
-    expect(caminho.getNumberOfItemsFlowing()).toBe(0)
+    expect(getNumberOfItemsFlowing(caminho)).toBe(0)
   })
 
   test('Should keep an errored run from corrupting a healthy concurrent run', async () => {
@@ -77,6 +78,6 @@ describe('Concurrent runs of the same Caminho instance', () => {
 
     expect(failed).toMatchObject({ status: 'rejected', reason: new Error('Step error') })
     expect(healthy).toMatchObject({ status: 'fulfilled', value: { count: 10 } })
-    expect(caminho.getNumberOfItemsFlowing()).toBe(0)
+    expect(getNumberOfItemsFlowing(caminho)).toBe(0)
   })
 })

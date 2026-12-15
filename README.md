@@ -111,9 +111,9 @@ await fromValue({ item: 'WBA123', provides: 'vin' })
 `fromFn` runs the flow exactly once, with the value returned (or resolved) by the function. The function receives the `initialBag` passed to `run()`:
 
 ```typescript
-import { fromFn, ValueBag } from 'caminho'
+import { fromFn } from 'caminho'
 
-await fromFn({ fn: (bag: ValueBag) => fetchNewestCar(bag.manufacturer), provides: 'car' })
+await fromFn({ fn: (bag: { manufacturer: string }) => fetchNewestCar(bag.manufacturer), provides: 'car' })
   .pipe({ fn: saveCar })
   .run({ manufacturer: 'honda' })
 ```
@@ -202,6 +202,44 @@ console.log('result', result)
 // result { "sum": 1_532_600, "manufacturer": "Mazda" }
 ```
 
+#### TypeScript
+The bag type is accumulated automatically as the flow is defined: every `provides` adds a property (re-providing an existing key replaces its type), `parallel` merges the values of all its branches, and `reduce` replaces the bag with the aggregation plus the properties listed in `keep` (which are type-checked against the current bag).  
+No annotations are required, and untyped flows keep working since `ValueBag` defaults to `any`.
+
+```typescript
+const flow = fromArray({ items: [1, 2, 3], provides: 'n' })
+  .pipe({ fn: ({ n }) => n * 10, provides: 'tens' })   // bag is { n: number }
+  .pipe({ fn: ({ n, tens }) => {} })                   // bag is { n: number, tens: number }
+
+const result = await flow.run()                        // result is { n: number, tens: number }
+result.other                                           // compile error: bags are closed
+```
+
+Typed bags are **closed**: only declared properties are accessible. To use `run(initialBag)` properties in a typed flow, declare them by annotating the generator/fn parameter of `fromGenerator` or `fromFn` — they become part of the bag type for every step and are enforced when calling `run(initialBag)`:
+
+```typescript
+async function* generateCars(initialBag: { manufacturer: string }) { /* ... */ }
+
+const flow = fromGenerator({ fn: generateCars, provides: 'carId' })
+  .pipe({ fn: ({ manufacturer, carId }) => {} })  // bag is { manufacturer: string, carId: string }
+
+await flow.run({ manufacturer: 'subaru' })        // required & type-checked
+```
+
+For `fromArray`, `fromValue`, or 0-arg generators where `initialBag` is only read in later steps, chain `.withInitialBag<T>()` right after the entry point (or `.withInitialBag<ValueBag>()` to keep the flow untyped):
+
+```typescript
+const flow = fromArray({ items: [1, 2, 3], provides: 'n' })
+  .withInitialBag<{ factor: number }>()
+  .pipe({ fn: ({ n, factor }) => n * factor, provides: 'scaled' })
+
+await flow.run({ factor: 10 })                    // required & type-checked
+```
+
+Annotating optional properties (`initialBag: { manufacturer?: string }`) keeps `run()` optional while still checking any passed argument (at runtime `run()` always passes `{ ...initialBag }`, i.e. `{}` when omitted); annotating the parameter as `ValueBag` keeps the whole flow untyped.
+
+Note: steps receive a copy of the ValueBag, mutating it inside a step does not affect other steps, use `provides` to add values to the bag. When using a batched step inside `parallel([...])`, either annotate the callback parameter (`(bags: ...) => ...`) or pass a `const batch = { ... }` variable so TypeScript narrows the batched branch.
+
 #### Nested Caminhos
 You can combine multiple instances of Caminho in the same execution for nested generators.  
 This approach works with Parallelism, Concurrency and Batching, since the run function will be treated as a normal step.  
@@ -263,14 +301,14 @@ An error thrown (or rejected) by the generator or by any step rejects the `run()
 - No further values are pulled from the generator, and the generator is **closed**: its `finally` blocks run, so resources like connections or cursors can be released even if the failure happened elsewhere in the flow.
 - The failing step's `onStepFinished` callback receives the `error`, which makes it a good place for logging.
 - In a `batch` step, a thrown error fails the run as a whole, there is no per-item isolation within a batch.
-- Errors don't leak across concurrent runs: other `run()` calls on the same instance keep going, and the failed run releases its share of the `maxItemsFlowing` budget, so `getNumberOfItemsFlowing()` is accurate after any run settles, successfully or not.
+- Errors don't leak across concurrent runs: other `run()` calls on the same instance keep going, and the failed run releases its share of the `maxItemsFlowing` budget so the remaining capacity stays accurate after any run settles, successfully or not.
 
 There is no built-in retry or per-item error channel: if an item is allowed to fail without aborting the run, catch the error inside the step function and represent it as a value in the bag.
 
 ```typescript
 await fromGenerator({ fn: generateCars, provides: 'carId' })
   .pipe({
-    fn: async ({ carId }: ValueBag) => {
+    fn: async ({ carId }) => {
       try {
         return { ok: true, price: await fetchPrice(carId) }
       } catch (error) {
@@ -279,7 +317,7 @@ await fromGenerator({ fn: generateCars, provides: 'carId' })
     },
     provides: 'priceResult',
   })
-  .filter({ fn: ({ priceResult }: ValueBag) => priceResult.ok })
+  .filter({ fn: ({ priceResult }) => priceResult.ok })
   .pipe({ fn: savePrice })
   .run()
 ```

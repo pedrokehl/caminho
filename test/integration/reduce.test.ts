@@ -53,6 +53,7 @@ describe('Reduce', () => {
     const reduceFn = jest.fn().mockImplementation((acc, bag) => (acc + Number(bag.job.job_id)))
 
     const result = await fromGenerator({ fn: generatorMock, provides: 'job' })
+      .withInitialBag<{ initial: boolean }>()
       .pipe({ fn: saveJob })
       .reduce({ fn: reduceFn, provides: 'count', seed: 0, keep: ['initial'] })
       .run({ initial: true })

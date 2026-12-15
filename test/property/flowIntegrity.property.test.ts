@@ -1,6 +1,7 @@
 import fc from 'fast-check'
 import { fromArray, fromGenerator, type ValueBag } from '../../src'
 import { sleep } from '../mocks/sleep'
+import { getNumberOfItemsFlowing } from '../mocks/caminhoInternals'
 import { getMockedGenerator } from '../mocks/generator.mock'
 
 const latenciesArbitrary = fc.array(fc.integer({ min: 0, max: 4 }), { minLength: 1, maxLength: 20 })
@@ -60,7 +61,7 @@ describe('Flow integrity properties', () => {
 
         expect(result.sum).toBe(expectedSum)
         if (useBackpressure) {
-          expect(caminho.getNumberOfItemsFlowing()).toBe(0)
+          expect(getNumberOfItemsFlowing(caminho)).toBe(0)
         }
       }),
       { numRuns: 15 },

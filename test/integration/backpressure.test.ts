@@ -1,5 +1,6 @@
 import { fromGenerator } from '../../src'
 import { sleep } from '../mocks/sleep'
+import { getNumberOfItemsFlowing } from '../mocks/caminhoInternals'
 import { getMockedJobGenerator } from '../mocks/generator.mock'
 import { type Job } from '../mocks/job.mock'
 
@@ -15,7 +16,7 @@ describe('Backpressure', () => {
 
     await caminho.run()
 
-    expect(caminho.getNumberOfItemsFlowing()).toBe(0)
+    expect(getNumberOfItemsFlowing(caminho)).toBe(0)
   })
 
   test('Should finish with number of items flowing as 0 with a reduce operator', async () => {
@@ -31,7 +32,7 @@ describe('Backpressure', () => {
 
     await caminho.run()
 
-    expect(caminho.getNumberOfItemsFlowing()).toBe(0)
+    expect(getNumberOfItemsFlowing(caminho)).toBe(0)
   })
 
   test('Should finish with number of items flowing as 0 with filtering only part of the records', async () => {
@@ -46,7 +47,7 @@ describe('Backpressure', () => {
 
     await caminho.run()
 
-    expect(caminho.getNumberOfItemsFlowing()).toBe(0)
+    expect(getNumberOfItemsFlowing(caminho)).toBe(0)
   })
 
   test('Should never hold more than maxItemsFlowing items with parallel steps of different speeds', async () => {
@@ -61,13 +62,13 @@ describe('Backpressure', () => {
           name: 'slow',
         },
       ])
-      .pipe({ fn: () => { observedCounts.push(caminho.getNumberOfItemsFlowing() as number) } })
+      .pipe({ fn: () => { observedCounts.push(getNumberOfItemsFlowing(caminho) as number) } })
 
     await caminho.run()
 
     expect(observedCounts).toHaveLength(10)
     expect(Math.max(...observedCounts)).toBeLessThanOrEqual(2)
-    expect(caminho.getNumberOfItemsFlowing()).toBe(0)
+    expect(getNumberOfItemsFlowing(caminho)).toBe(0)
   })
 
   test('Should finish with number of items flowing as 0 with filtering all records', async () => {
@@ -82,7 +83,7 @@ describe('Backpressure', () => {
 
     await caminho.run()
 
-    expect(caminho.getNumberOfItemsFlowing()).toBe(0)
+    expect(getNumberOfItemsFlowing(caminho)).toBe(0)
   })
 
   test('Should not pull items from the generator ahead of maxItemsFlowing capacity', async () => {
@@ -121,6 +122,6 @@ describe('Backpressure', () => {
 
     await runPromise
     expect(produced).toBe(5)
-    expect(caminho.getNumberOfItemsFlowing()).toBe(0)
+    expect(getNumberOfItemsFlowing(caminho)).toBe(0)
   })
 })
