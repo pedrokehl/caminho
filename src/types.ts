@@ -56,6 +56,7 @@ export type CaminhoOptions = {
   /**
   * Number of items allowed to be in the flow in any given point in time.
   * Useful for applying backpressure and making sure the flow won't produce data faster than it can consume.
+  * Keep in mind the budget is shared between concurrent runs of the same Caminho instance.
   */
   maxItemsFlowing?: number
 }

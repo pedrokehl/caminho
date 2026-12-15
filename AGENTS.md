@@ -54,10 +54,15 @@ find code that breaks one.
 - **Per-run isolation**: One Caminho instance supports concurrent `run()` calls. Any mutable state
   for a run must live inside the `operatorApplierWithRunId` closure, never in the operator's outer
   closure, which is shared by all runs.
-- **Backpressure accounting (`PendingDataControl`)**: Decrements happen in the final tap of `run()`
-  and in `filter`/`reduce` when they drop items. `run()` destroys the run's bucket in a `finally`.
-  After any run finishes (success or error), `getNumberOfItemsFlowing()` must be 0, and the peak
-  across concurrent runs must never exceed `maxItemsFlowing`.
+- **Backpressure accounting (`PendingDataControl`)**: Admission is **atomic** via `acquireSlot`
+  (counted synchronously before a waiter resolves) and acquired **before** pulling the next value
+  from the generator. Unused slots on generator exhaustion are released via `releaseSlot` (which is
+  a no-op if the bucket was already torn down). Decrements happen in the final tap of `run()` and
+  in `filter`/`reduce` when they drop items. `run()` destroys the run's bucket in a `finally`,
+  settling that run's queued waiters as canceled (`false`) so its generator closes cleanly and
+  handing freed capacity to other runs. After any run finishes (success or error),
+  `getNumberOfItemsFlowing()` must be 0, and the peak across concurrent runs must never exceed
+  `maxItemsFlowing`.
 - **Public API stability**: `ValueBag` defaults to `any`; untyped flows must keep compiling. Every
   step function referenced in logs falls back to `fn.name`; keep step wrappers named functions.
 

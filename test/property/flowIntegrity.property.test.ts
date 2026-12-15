@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { fromArray, fromGenerator, type ValueBag } from '../../src'
-import { sleep } from '../../src/utils/sleep'
+import { sleep } from '../mocks/sleep'
 import { getMockedGenerator } from '../mocks/generator.mock'
 
 const latenciesArbitrary = fc.array(fc.integer({ min: 0, max: 4 }), { minLength: 1, maxLength: 20 })

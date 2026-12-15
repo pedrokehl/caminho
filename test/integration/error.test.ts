@@ -1,5 +1,5 @@
 import { fromGenerator } from '../../src'
-import { sleep } from '../../src/utils/sleep'
+import { sleep } from '../mocks/sleep'
 import { getNumberedArray } from '../mocks/array.mock'
 import { getMockedGenerator, getThrowingGenerator } from '../mocks/generator.mock'
 
@@ -65,6 +65,47 @@ describe('Error Handling', () => {
       .pipe({ fn: operator })
 
     await expect(caminho.run()).rejects.toMatchObject({ message: 'Operator error' })
+    expect(caminho.getNumberOfItemsFlowing()).toBe(0)
+  })
+
+  test('Should run the generator cleanup when an error happens while waiting for capacity', async () => {
+    let cleanedUp = false
+    async function* generator() {
+      try {
+        for (let i = 0; i < 10; i += 1) {
+          yield i
+        }
+      } finally {
+        cleanedUp = true
+      }
+    }
+
+    const caminho = fromGenerator({ fn: generator, provides: 'number' }, { maxItemsFlowing: 1 })
+      .pipe({ fn: () => { throw new Error('Operator error') } })
+
+    await expect(caminho.run()).rejects.toMatchObject({ message: 'Operator error' })
+    await sleep(1)
+    expect(cleanedUp).toBe(true)
+  })
+
+  test('Should not underflow items flowing if generator finishes after a downstream error', async () => {
+    let resolveTrailingFetch!: () => void
+    async function* generator() {
+      yield 1
+      await new Promise<void>((resolve) => { resolveTrailingFetch = resolve })
+    }
+
+    const caminho = fromGenerator({ fn: generator, provides: 'number' }, { maxItemsFlowing: 2 })
+      .pipe({
+        fn: async () => {
+          await sleep(5)
+          throw new Error('Downstream error')
+        },
+      })
+
+    await expect(caminho.run()).rejects.toMatchObject({ message: 'Downstream error' })
+    resolveTrailingFetch()
+    await sleep(5)
     expect(caminho.getNumberOfItemsFlowing()).toBe(0)
   })
 
