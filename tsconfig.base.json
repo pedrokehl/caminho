@@ -1,32 +1,21 @@
 {
-  "references": [],
   "include": ["./src/**/*"],
   "compilerOptions": {
     "rootDir": "./src",
-    "outDir": "./dist",
+    "strict": true,
     "forceConsistentCasingInFileNames": true,
-    "noImplicitAny": true,
-    "strictNullChecks": true,
-    "strictFunctionTypes": true,
-    "strictPropertyInitialization": true,
-    "noImplicitThis": true,
-    "alwaysStrict": true,
     "noUnusedLocals": false,
     "noUnusedParameters": true,
-
-    "incremental": true,
-    "removeComments": true,
-    "preserveConstEnums": true,
-    "sourceMap": true,
-    "strict": true,
     "noImplicitReturns": true,
-    "moduleResolution": "node",
-    "ignoreDeprecations": "6.0",
-    "stripInternal": true,
+    "preserveConstEnums": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "types": ["node"],
     "lib": [
-      "esnext",
-      "dom"
+      "esnext"
     ],
-    "target": "esnext",
+    "target": "esnext"
   }
 }

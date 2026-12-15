@@ -26,4 +26,27 @@ export default tseslint.config(
       'no-console': 'off',
     },
   },
+  {
+    files: ['test/e2e/**/*'],
+    languageOptions: {
+      globals: {
+        console: 'readonly',
+        process: 'readonly',
+      },
+    },
+    rules: {
+      'no-console': 'off',
+    },
+  },
+  {
+    files: ['test/e2e/**/*.cjs'],
+    languageOptions: {
+      globals: {
+        require: 'readonly',
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+    },
+  },
 )
