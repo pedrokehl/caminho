@@ -57,7 +57,7 @@ describe('bufferSizeOrTimeout', () => {
     const source = new Subject<number>()
     const emitted: number[][] = []
     const errors: Error[] = []
-    source.pipe(bufferSizeOrTimeout(10, 10_000)).subscribe({
+    source.pipe(bufferSizeOrTimeout(10, 5)).subscribe({
       next: (batch) => emitted.push(batch),
       error: (err) => errors.push(err),
     })
@@ -65,9 +65,9 @@ describe('bufferSizeOrTimeout', () => {
     source.next(1)
     source.error(new Error('boom'))
 
+    await sleep(15)
     expect(emitted).toEqual([])
     expect(errors).toHaveLength(1)
-    await sleep(1)
   })
 
   test('Should stop the pending timer when unsubscribed', async () => {
