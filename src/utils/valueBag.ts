@@ -17,12 +17,12 @@ export function buildValueBagAccumulator(pipesParams: PipeGenericParams[]) {
     .map((pipeParams, branchIndex) => ({ pipeParams, branchIndex }))
     .filter((entry): entry is ProvidableEntry => isPipeParamsProvides(entry.pipeParams))
 
-  return function getAccumulatedParallelBag(valueBags: ValueBag[]) {
-    function accumulateProvidedValues(valueBag: ValueBag, { pipeParams, branchIndex }: ProvidableEntry) {
-      valueBag[pipeParams.provides] = valueBags[branchIndex][pipeParams.provides]
-      return valueBag
+  return function getAccumulatedParallelBag(baseBag: ValueBag, valueBags: ValueBag[]) {
+    const accumulated = { ...baseBag }
+    for (let i = 0; i < providableEntries.length; i += 1) {
+      const { pipeParams, branchIndex } = providableEntries[i]
+      accumulated[pipeParams.provides] = valueBags[branchIndex][pipeParams.provides]
     }
-
-    return providableEntries.reduce(accumulateProvidedValues, { ...valueBags[0] })
+    return accumulated
   }
 }
