@@ -59,12 +59,12 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/jest": "^30.0.0",
-    "@types/node": "^24.13.3",
-    "eslint": "^10.8.1",
-    "jest": "^30.4.2",
-    "ts-jest": "^29.4.12",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.67.0"
+    "typescript-eslint": "^8.76.0"
   },
   "dependencies": {
     "rxjs": "^7.8.2"
